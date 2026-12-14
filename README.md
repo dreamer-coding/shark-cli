@@ -2,7 +2,7 @@
     <img src=".github/logo.png" alt="Shark Tool Logo" width="620"/>
 </p>
 
-Shark CLI is a modern, all-in-one file and system administration power tool built with the Fossil Logic C App template. It consolidates essential file management, automation, inspection, and system utilities into a single, consistent command-line interface — designed to get the job done in one bite. The tool can also be used with a full Text User Interface powered by Fossil Fi.
+Shark CLI is a modern, all-in-one file and system administration power tool built with the Fossil Logic. It consolidates essential file management, automation, inspection, and system utilities into a single, consistent command-line interface — designed to get the job done in one bite. The tool can also be used with a full Text User Interface powered by Fossil Fi.
 
 ## **Key Features**
 
