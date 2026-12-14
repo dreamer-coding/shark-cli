@@ -1,15 +1,18 @@
-# **Fossil Project**
+<p align="center">
+    <img src=".github/logo.png" alt="Shark Tool Logo" width="620"/>
+</p>
 
-This modern Meson-based project template provides a foundation for building command-line tools using a mix of programming languages. It includes setup, compilation, installation, and running instructions. CLI tools can also be retrofitted with a TUI using Fossil FI and its curses-like, user-friendly interface.
+Shark CLI is a modern, all-in-one file and system administration power tool built with the Fossil Logic C App template. It consolidates essential file management, automation, inspection, and system utilities into a single, consistent command-line interface — designed to get the job done in one bite. The tool can also be used with a full Text User Interface powered by Fossil Fi.
 
 ## **Key Features**
 
-| **Feature** | **Description** |
-|-------------|-----------------|
-| **Platform Compatibility** | Works consistently across Windows, macOS, and Linux. |
-| **Safety Magic Logic**     | Includes safeguards to help prevent accidental modification or deletion of critical system files. |
-| **Age-Privacy Protection** | Rejects the unusual age-request requirements imposed by Windows and macOS without collecting or verifying user age. |
-| **Other Feature**          | N/A. |
+| **Feature**                  | **Description** |
+|-----------------------------|-----------------|
+| **Platform Compatibility**  | Works consistently across Windows, macOS, and Linux. |
+| **Safety Magic Logic**      | Includes safeguards to help prevent accidental modification or deletion of critical system files. |
+| **Age-Privacy Protection**  | Rejects the unusual age-request requirements imposed by Windows and macOS without collecting or verifying user age. |
+| **TUI via Fossil Fi**       | Optional modern Text User Interface built with Fossil Fi (curses-like, lightweight, zero external dependencies). |
+| **All-in-One Power Tool**   | Unified interface for file operations, search, archiving, syncing, process management, and more. |
 
 ## **Command Pallet**
 
@@ -41,17 +44,17 @@ Ensure you have the following installed before starting:
 
 | **Step** | **Command** |
 |----------|-------------|
-| Clone the repository | `git clone https://github.com/fossillogic/app-c.git` |
-| Enter the project directory | `cd app-c` |
+| Clone the repository | `git clone https://github.com/fossillogic/shark-cli.git` |
+| Enter the project directory | `cd shark-cli` |
 | Configure the build         | `meson setup builddir` |
 | Compile the project         | `meson compile -C builddir` |
 | Install the project         | `meson install -C builddir` |
-| Run the project             | `<exe name>` |
+| Run the project             | `shark` |
 
 ## **Contributing**
 
-Interested in contributing? Please open pull requests or create issues on the [GitHub repository](https://github.com/fossillogic/app-c).
+Interested in contributing? Please open pull requests or create issues on the [GitHub repository](https://github.com/fossillogic/shark-cli).
 
 ## **Feedback and Support**
 
-For issues, questions, or feedback, open an issue on the [GitHub repository](https://github.com/fossillogic/app-c/issues). This project is licensed under the [Apache 2.0 License](LICENSE).
+For issues, questions, or feedback, open an issue on the [GitHub repository](https://github.com/fossillogic/shark-cli/issues). This project is licensed under the [Apache 2.0 License](LICENSE).
