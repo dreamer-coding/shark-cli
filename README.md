@@ -25,9 +25,28 @@ Shark CLI is a modern, all-in-one file and system administration power tool buil
 | `--color`    | Enable color for all output. (`"enable",disable,auto`) |
 | `--clear`    | Clear terminal or console output.                      |
 
-| **Command**  | **Description**              | **Flag**                |
-|--------------|------------------------------|-------------------------|
-| `...`        | N/A                          | N/A                     |
+| **Command**     | **Description**                              | **Flags / Subcommands** |
+|-----------------|----------------------------------------------|-------------------------|
+| `show`          | Display files and directories                | `-a, --all`<br>`-l, --long`<br>`-h, --human`<br>`-r, --recursive`<br>`-d, --depth <n>`<br>`--as <list\|tree\|graph>`<br>`--time`<br>`--sort <asc\|desc>`<br>`--match <pattern>`<br>`--size <filter>`<br>`--type <file\|dir\|link>` |
+| `copy`          | Copy files or directories                    | `-r, --recursive`<br>`-u, --update`<br>`-p, --preserve`<br>`--checksum`<br>`--progress`<br>`--dry-run`<br>`--exclude <pat>`<br>`--include <pat>` |
+| `move`          | Move or rename files/directories             | `-f, --force`<br>`-i, --interactive`<br>`-b, --backup`<br>`--atomic`<br>`--progress`<br>`--dry-run` |
+| `remove`        | Delete files or directories (safe by default)| `-r, --recursive`<br>`-f, --force`<br>`-i, --interactive`<br>`--trash`<br>`--wipe`<br>`--shred <passes>`<br>`--older-than <time>`<br>`--larger-than <size>` |
+| `create`        | Create new files or directories              | `-p, --parents`<br>`-t, --type <file\|dir>` |
+| `rename`        | Rename files or directories                  | `-f, --force`<br>`-i, --interactive` |
+| `link`          | Create hard or symbolic links                | `--hard`<br>`--symbolic`<br>`--relative`<br>`--overwrite` |
+| `swap`          | Atomically swap two paths                    | `-f, --force`<br>`-i, --interactive`<br>`-b, --backup`<br>`--atomic`<br>`--dry-run` |
+| `merge`         | Merge directories                            | `-f, --force`<br>`-i, --interactive`<br>`-b, --backup`<br>`--strategy <overwrite\|keep-both\|skip>`<br>`--progress`<br>`--dry-run` |
+| `search`        | Search by filename or content                | `-r, --recursive`<br>`-n, --name <pattern>`<br>`-c, --content <pattern>`<br>`-i, --ignore-case` |
+| `introspect`    | Deep inspection of a file                    | `--head <n>`<br>`--tail <n>`<br>`--count`<br>`--size`<br>`--time`<br>`--type`<br>`--find <pattern>` |
+| `compare`       | Compare two files or directories             | `-t, --text`<br>`-b, --binary`<br>`--context <n>`<br>`--ignore-case` |
+| `archive`       | Create, extract, or list archives            | **Subcommands:** `create`, `extract`, `list`<br>`-f <zip\|tar\|gz>`<br>`-p, --password <pw>`<br>`--compress <0-9>` |
+| `sync`          | Synchronize directories                      | `-r, --recursive`<br>`-u, --update`<br>`--delete`<br>`--backup` |
+| `watch`         | Monitor filesystem events                    | `-r, --recursive`<br>`-e, --events <create,modify,delete>` |
+| `dedupe`        | Find and handle duplicate files              | `--hash`<br>`--delete`<br>`--link`<br>`--interactive` |
+| `process`       | Manage and inspect processes                 | **Subcommands:** `list`, `info`, `terminate`, `suspend`, `resume`<br>`--pid <n>`<br>`--name <name>` |
+| `perm`          | View or change permissions                   | `--grant <perm>`<br>`--revoke <perm>`<br>`--list`<br>`--recursive` |
+| `undo`          | Revert previous file operations              | `--last <n>`<br>`--file <path>`<br>`--interactive`<br>`--dry-run` |
+| `tui`           | Launch interactive Text User Interface (Fossil Fi) | (no extra flags) |
 
 ## **Prerequisites**
 
