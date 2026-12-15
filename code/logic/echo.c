@@ -111,18 +111,13 @@ int fossil_command_echo(int help, int no_newline, int escapes,
     int ch;
 
     if (help) {
-        cstring usage = fossil_io_cstring_create(
-            "Usage: echo [options]\n"
-            "  -n, --no-newline       Suppress the trailing newline\n"
-            "  -e, --escapes          Interpret escape sequences\n"
-            "  -E, --no-escapes       Do not interpret escape sequences\n"
-            "  -r, --raw              Print input unchanged\n"
-            "  -t, --tabs             Render tabs as spaces\n"
-            "  -h, --help             Show this help message\n");
-        if (!usage)
-            return 1;
-        fossil_io_puts(usage);
-        fossil_io_cstring_free(usage);
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil echo [options]\n");
+        fossil_io_printf("  {cyan}-n, --no-newline{reset}       Suppress the trailing newline\n");
+        fossil_io_printf("  {cyan}-e, --escapes{reset}          Interpret escape sequences\n");
+        fossil_io_printf("  {cyan}-E, --no-escapes{reset}       Do not interpret escape sequences\n");
+        fossil_io_printf("  {cyan}-r, --raw{reset}              Print input unchanged\n");
+        fossil_io_printf("  {cyan}-t, --tabs{reset}             Render tabs as spaces\n");
+        fossil_io_printf("  {cyan}-h, --help{reset}             Show this help message\n");
         return 0;
     }
 

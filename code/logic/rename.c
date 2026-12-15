@@ -58,13 +58,13 @@ int fossil_command_rename(int help, int force, int interactive,
 #endif
 
     if (help) {
-        fossil_io_puts("{bold}Usage:{reset} fossil rename [OPTIONS] SOURCE DESTINATION");
-        fossil_io_puts("Rename a file or directory.");
-        fossil_io_puts("  {cyan}-h, --help{reset}          Show this help");
-        fossil_io_puts("  {cyan}-f, --force{reset}         Replace an existing destination");
-        fossil_io_puts("  {cyan}-i, --interactive{reset}   Prompt before replacing a destination");
-        fossil_io_puts("  {cyan}-b, --backup{reset}        Preserve the existing destination");
-        fossil_io_puts("  {cyan}-n, --dry-run{reset}       Preview the operation without changing files");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil rename [options] SOURCE DESTINATION\n");
+        fossil_io_printf("Rename a file or directory.\n");
+        fossil_io_printf("  {cyan}-h, --help{reset}          Show this help\n");
+        fossil_io_printf("  {cyan}-f, --force{reset}         Replace an existing destination\n");
+        fossil_io_printf("  {cyan}-i, --interactive{reset}   Prompt before replacing a destination\n");
+        fossil_io_printf("  {cyan}-b, --backup{reset}        Preserve the existing destination\n");
+        fossil_io_printf("  {cyan}-n, --dry-run{reset}       Preview the operation without changing files\n");
         return 0;
     }
 

@@ -309,11 +309,11 @@ int fossil_command_compare(int help, int recursive,
                            int ignore_case, int summary, int brief)
 {
     if (help) {
-        fossil_io_printf("Usage: fossil compare [options] <file1|dir1> <file2|dir2>\n");
-        fossil_io_printf("  -r, --recursive   Compare directory contents recursively\n");
-        fossil_io_printf("  -i, --ignore-case  Ignore letter case\n");
-        fossil_io_printf("  -s, --summary      Print a summary\n");
-        fossil_io_printf("  -b, --brief        Only report that differences exist\n");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil compare [options] <file1|dir1> <file2|dir2>\n");
+        fossil_io_printf("  {cyan}-r, --recursive{reset}   Compare directory contents recursively\n");
+        fossil_io_printf("  {cyan}-i, --ignore-case{reset}  Ignore letter case\n");
+        fossil_io_printf("  {cyan}-s, --summary{reset}      Print a summary\n");
+        fossil_io_printf("  {cyan}-b, --brief{reset}        Only report that differences exist\n");
         return 0;
     }
 

@@ -24,8 +24,8 @@
  */
 static void fossil_introspect_help(void)
 {
-    fossil_io_printf("{bold}Usage:{reset} fossil introspect [options] <path>\n\n");
-    fossil_io_printf("{bold}Options:{reset}\n");
+    fossil_io_printf("{blue,bold}Usage:{reset} fossil introspect [options] <path>\n\n");
+    fossil_io_printf("{blue,bold}Options:{reset}\n");
     fossil_io_printf("  {cyan}-h, --help{reset}       Show this help message\n");
     fossil_io_printf("  {cyan}-H, --head{reset}       Show the first region of a file\n");
     fossil_io_printf("  {cyan}-T, --tail{reset}       Show the last region of a file\n");

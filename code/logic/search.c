@@ -18,14 +18,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void fossil_search_usage(void)
-{
-    fossil_io_puts("{bold,cyan}Usage:{reset} search "
-                   "[-h|--help] [-r|--recursive] [-n|--name NAME] "
-                   "[-c|--content TEXT] [-i|--ignore-case] [-T|--type TYPE] "
-                   "[-s|--size SIZE] [-d|--max-depth DEPTH]");
-}
-
 static int fossil_search_tolower(int c)
 {
     return tolower((unsigned char)c);
@@ -264,7 +256,15 @@ int fossil_command_search(int help, int recursive,
                           const char *type, const char *size, int max_depth)
 {
     if (help) {
-        fossil_search_usage();
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil search [options]\n");
+        fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
+        fossil_io_printf("  {cyan}-r, --recursive{reset}         Search subdirectories\n");
+        fossil_io_printf("  {cyan}-n, --name NAME{reset}         Filter names using a regular expression\n");
+        fossil_io_printf("  {cyan}-c, --content TEXT{reset}      Filter file content using a regular expression\n");
+        fossil_io_printf("  {cyan}-i, --ignore-case{reset}       Match names and content case-insensitively\n");
+        fossil_io_printf("  {cyan}-T, --type TYPE{reset}         Filter by file or dir\n");
+        fossil_io_printf("  {cyan}-s, --size SIZE{reset}         Filter by size\n");
+        fossil_io_printf("  {cyan}-d, --max-depth DEPTH{reset}   Limit recursive search depth\n");
         return 0;
     }
 

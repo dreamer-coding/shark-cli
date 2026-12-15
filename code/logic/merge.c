@@ -29,15 +29,14 @@ int fossil_command_merge(int help, int force, int interactive,
                          int backup, const char *strategy, int progress, const char *exclude)
 {
     static const char usage[] =
-        "Usage: merge [options] <source>... <destination>\n"
-        "Options:\n"
-        "  -h, --help            Show this help message\n"
-        "  -f, --force           Resolve conflicts automatically\n"
-        "  -i, --interactive     Resolve conflicts interactively\n"
-        "  -b, --backup          Preserve existing destination data\n"
-        "  -s, --strategy=NAME   Merge strategy (ours, theirs, union, or skip)\n"
-        "  -P, --progress        Report merge progress\n"
-        "  -x, --exclude=PATTERN Filter excluded paths\n";
+        "{blue,bold}Usage:{reset} fossil merge [options] <source>... <destination>\n"
+        "  {cyan}-h, --help{reset}              Show this help\n"
+        "  {cyan}-f, --force{reset}             Resolve conflicts automatically\n"
+        "  {cyan}-i, --interactive{reset}       Resolve conflicts interactively\n"
+        "  {cyan}-b, --backup{reset}            Preserve existing destination data\n"
+        "  {cyan}-s, --strategy NAME{reset}     Merge strategy (ours, theirs, union, or skip)\n"
+        "  {cyan}-P, --progress{reset}          Report merge progress\n"
+        "  {cyan}-x, --exclude PATTERN{reset}   Filter excluded paths\n";
 
     if (help) {
         fossil_io_puts(usage);

@@ -53,16 +53,16 @@ int fossil_command_remove(int help, int recursive, int force,
     int result = 0;
 
     if (help) {
-        fossil_io_puts("{bold}{cyan}Usage:{reset} fossil remove [options] <path> [path ...]");
-        fossil_io_puts("{bold}Options:{reset}");
-        fossil_io_puts("  {cyan}-h, --help{reset}             Show this help message");
-        fossil_io_puts("  {cyan}-r, --recursive{reset}        Remove directories and their contents");
-        fossil_io_puts("  {cyan}-f, --force{reset}            Remove without prompting");
-        fossil_io_puts("  {cyan}-i, --interactive{reset}      Prompt before each removal");
-        fossil_io_puts("  {cyan}-t, --trash{reset}            Move targets to the trash");
-        fossil_io_puts("  {cyan}-w, --wipe{reset}             Permanently remove targets");
-        fossil_io_puts("  {cyan}-l, --larger-than SIZE{reset} Filter targets by size");
-        fossil_io_puts("  {cyan}-e, --empty{reset}            Remove empty targets only");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil remove [options] <path> [path ...]\n");
+        fossil_io_printf("{bold}Options:{reset}\n");
+        fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
+        fossil_io_printf("  {cyan}-r, --recursive{reset}         Remove directories and their contents\n");
+        fossil_io_printf("  {cyan}-f, --force{reset}             Remove without prompting\n");
+        fossil_io_printf("  {cyan}-i, --interactive{reset}       Prompt before each removal\n");
+        fossil_io_printf("  {cyan}-t, --trash{reset}             Move targets to the trash\n");
+        fossil_io_printf("  {cyan}-w, --wipe{reset}              Permanently remove targets\n");
+        fossil_io_printf("  {cyan}-l, --larger-than SIZE{reset}  Filter targets by size\n");
+        fossil_io_printf("  {cyan}-e, --empty{reset}             Remove empty targets only\n");
 
         if (recursive) {
             fossil_io_puts("{dim}(recursive mode){reset}");

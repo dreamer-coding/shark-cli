@@ -25,7 +25,7 @@ Shark CLI is a modern, all-in-one file and system administration power tool buil
 | `--color`    | Enable color for all output. (`"enable",disable,auto`) |
 | `--clear`    | Clear terminal or console output.                      |
 
-| **Command** | **Description** | **Short Key Flags** | **Long Key Flags** |
+| **Command** | **Description** | **Short_Key_Flags** | **Long_Key_Flags** |
 |-------------|-----------------|---------------------|--------------------|
 | `help` | Display help for Shark CLI or a specific command | `-e`, `-a` | `--examples`, `--ask` |
 | `show` | Display files and directories | `-h`, `-a`, `-l`, `-r`, `-t`, `-m`, `-s`, `-T`, `-d` | `--help`, `--all`, `--long`, `--human-readable`, `--recursive`, `--time`, `--match`, `--size`, `--type`, `--depth` |

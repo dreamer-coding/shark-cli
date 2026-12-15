@@ -26,15 +26,15 @@
 #endif
 
 static void archive_print_help(void) {
-    fossil_io_printf("{bold,cyan}Usage:{reset} shark archive [options]\n");
-    fossil_io_puts("  {green}-h, --help{reset}             Show this help");
-    fossil_io_puts("  {green}-c, --create{reset}           Create an archive");
-    fossil_io_puts("  {green}-x, --extract{reset}          Extract an archive");
-    fossil_io_puts("  {green}-l, --list{reset}             List archive entries");
-    fossil_io_puts("  {green}-f, --file <name>{reset}      Archive file name");
-    fossil_io_puts("  {green}-p, --progress{reset}         Report progress");
-    fossil_io_puts("  {green}-C, --compress <level>{reset} Compression level (1-9)");
-    fossil_io_puts("  {green}-X, --exclude <path>{reset}   Exclude a matching path");
+    fossil_io_printf("{blue,bold}Usage:{reset} shark archive [options]\n");
+    fossil_io_printf("  {cyan}-h, --help{reset}             Show this help\n");
+    fossil_io_printf("  {cyan}-c, --create{reset}           Create an archive\n");
+    fossil_io_printf("  {cyan}-x, --extract{reset}          Extract an archive\n");
+    fossil_io_printf("  {cyan}-l, --list{reset}             List archive entries\n");
+    fossil_io_printf("  {cyan}-f, --file <name>{reset}      Archive file name\n");
+    fossil_io_printf("  {cyan}-p, --progress{reset}         Report progress\n");
+    fossil_io_printf("  {cyan}-C, --compress <level>{reset} Compression level (1-9)\n");
+    fossil_io_printf("  {cyan}-X, --exclude <path>{reset}   Exclude a matching path\n");
 }
 
 static void archive_normalize_path(char *path) {

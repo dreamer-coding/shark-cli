@@ -202,7 +202,7 @@ int fossil_command_undo(int help, int last, const char *file,
     char *selected = NULL;
 
     if (help) {
-        fossil_io_printf("{bold}Usage:{reset} fossil undo [options]\n");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil undo [options]\n");
         fossil_io_printf("  {cyan}-h, --help{reset}          Show this help message\n");
         fossil_io_printf("  {cyan}-l, --last{reset}          Undo the latest operation\n");
         fossil_io_printf("  {cyan}-f, --file FILE{reset}     Undo operations for FILE\n");

@@ -99,14 +99,14 @@ int fossil_command_swap(int help, int force, int interactive,
                         int backup, int atomic, const char *temp, int no_cross_device)
 {
     if (help) {
-        fossil_io_printf("{bold}Usage:{reset} fossil swap [options]\n");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil swap [options]\n");
         fossil_io_printf("  Set {cyan}FOSSIL_SWAP_SOURCE{reset} and {cyan}FOSSIL_SWAP_DEST{reset} to the two operands.\n");
-        fossil_io_printf("  {bold}-f{reset}  replace destinations without prompting\n");
-        fossil_io_printf("  {bold}-i{reset}  prompt before replacing\n");
-        fossil_io_printf("  {bold}-b{reset}  create backup copies\n");
-        fossil_io_printf("  {bold}-a{reset}  prefer an atomic exchange where supported\n");
-        fossil_io_printf("  {bold}-t{reset}  temporary directory\n");
-        fossil_io_printf("  {bold}-n{reset}  reject temporary storage on another device\n");
+        fossil_io_printf("  {cyan}-f{reset}  replace destinations without prompting\n");
+        fossil_io_printf("  {cyan}-i{reset}  prompt before replacing\n");
+        fossil_io_printf("  {cyan}-b{reset}  create backup copies\n");
+        fossil_io_printf("  {cyan}-a{reset}  prefer an atomic exchange where supported\n");
+        fossil_io_printf("  {cyan}-t{reset}  temporary directory\n");
+        fossil_io_printf("  {cyan}-n{reset}  reject temporary storage on another device\n");
         return 0;
     }
 

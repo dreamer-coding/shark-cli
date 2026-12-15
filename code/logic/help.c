@@ -66,15 +66,15 @@ int fossil_command_help(int examples, int ask)
         "  shark echo 'Hello, Shark!'\n  shark echo --no-newline 'Status: '\n  shark echo --escapes 'Line 1\\nLine 2'"
     };
 
-    fossil_io_printf("{cyan,bold}Shark CLI Commands{reset}\n");
-    fossil_io_printf("{yellow}| Command | Description | Short Key Flags | Long Key Flags |{reset}\n");
+    fossil_io_printf("{blue,bold}Shark CLI Commands{reset}\n");
+    fossil_io_printf("{cyan}| Command | Description | Short Key Flags | Long Key Flags |{reset}\n");
     fossil_io_puts("{dim}|---------|-------------|-----------------|----------------|{reset}");
 
     for (size_t i = 0; i < sizeof(command_help) / sizeof(command_help[0]); ++i)
-        fossil_io_printf("{green}%s{reset}\n", command_help[i]);
+        fossil_io_printf("{cyan}%s{reset}\n", command_help[i]);
 
     if (examples) {
-        fossil_io_printf("\n{cyan,bold}Command Examples:{reset}\n");
+        fossil_io_printf("\n{blue,bold}Command Examples:{reset}\n");
 
         static const char *const command_names[] = {
             "help", "show", "copy", "move", "swap", "delete", "create", "merge",

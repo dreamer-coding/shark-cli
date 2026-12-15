@@ -208,13 +208,13 @@ int fossil_command_move(int help, int force, int interactive,
                         int backup, int atomic, int progress, const char *exclude)
 {
     if (help) {
-        fossil_io_printf("Usage: move [OPTIONS] SOURCE DESTINATION\n");
-        fossil_io_printf("  {bold}-f, --force{reset}       replace existing destinations without prompting\n");
-        fossil_io_printf("  {bold}-i, --interactive{reset} prompt before replacing\n");
-        fossil_io_printf("  {bold}-b, --backup{reset}      create a backup of an existing destination\n");
-        fossil_io_printf("  {bold}-a, --atomic{reset}      perform the move with rename semantics\n");
-        fossil_io_printf("  {bold}-P, --progress{reset}    report moved paths\n");
-        fossil_io_printf("  {bold}-x, --exclude{reset}     exclude matching paths\n");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil move [options] SOURCE DESTINATION\n");
+        fossil_io_printf("  {cyan}-f, --force{reset}       Replace existing destinations without prompting\n");
+        fossil_io_printf("  {cyan}-i, --interactive{reset} Prompt before replacing\n");
+        fossil_io_printf("  {cyan}-b, --backup{reset}      Create a backup of an existing destination\n");
+        fossil_io_printf("  {cyan}-a, --atomic{reset}      Perform the move with rename semantics\n");
+        fossil_io_printf("  {cyan}-P, --progress{reset}    Report moved paths\n");
+        fossil_io_printf("  {cyan}-x, --exclude{reset}     Exclude matching paths\n");
         return 0;
     }
 

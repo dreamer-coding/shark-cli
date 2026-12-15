@@ -23,11 +23,11 @@
 
 static void fossil_print_create_help(void)
 {
-    fossil_io_puts("Usage: fossil create [options] <path>");
-    fossil_io_puts("  -h, --help       Show this help message");
-    fossil_io_puts("  -p, --parents    Create missing parent directories");
-    fossil_io_puts("  -T, --type TYPE  Object type: file or directory");
-    fossil_io_puts("  -m, --mode MODE  Permissions (for example, 755 or 0755)");
+    fossil_io_printf("{blue,bold}Usage:{reset} fossil create [options] <path>\n");
+    fossil_io_printf("  {cyan}-h, --help{reset}       Show this help message\n");
+    fossil_io_printf("  {cyan}-p, --parents{reset}    Create missing parent directories\n");
+    fossil_io_printf("  {cyan}-T, --type TYPE{reset}  Object type: file or directory\n");
+    fossil_io_printf("  {cyan}-m, --mode MODE{reset}  Permissions (for example, 755 or 0755)\n");
 }
 
 static int fossil_parse_mode(const char *text, unsigned int *mode)

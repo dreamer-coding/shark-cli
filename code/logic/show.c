@@ -305,17 +305,17 @@ int fossil_command_show(int help, int all, int long_format,
     int result;
 
     if (help) {
-        fossil_io_printf("Usage: fossil show [options]\n");
-        fossil_io_printf("  -h, --help              Show this help\n");
-        fossil_io_printf("  -a, --all               Include hidden entries\n");
-        fossil_io_printf("  -l, --long              Use detailed output\n");
-        fossil_io_printf("  -r, --recursive         Traverse subdirectories\n");
-        fossil_io_printf("  -t, --time              Sort by modification time\n");
-        fossil_io_printf("  -m, --match REGEX       Filter names using a regular expression\n");
-        fossil_io_printf("  -s, --size SIZE         Filter size (small, medium, large, or bytes)\n");
-        fossil_io_printf("  -T, --type TYPE         Filter by file or dir\n");
-        fossil_io_printf("  -d, --depth DEPTH       Limit recursive traversal depth\n");
-        fossil_io_printf("      --human-readable    Display human-readable sizes\n");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil show [options]\n");
+        fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
+        fossil_io_printf("  {cyan}-a, --all{reset}               Include hidden entries\n");
+        fossil_io_printf("  {cyan}-l, --long{reset}              Use detailed output\n");
+        fossil_io_printf("  {cyan}-r, --recursive{reset}         Traverse subdirectories\n");
+        fossil_io_printf("  {cyan}-t, --time{reset}              Sort by modification time\n");
+        fossil_io_printf("  {cyan}-m, --match REGEX{reset}       Filter names using a regular expression\n");
+        fossil_io_printf("  {cyan}-s, --size SIZE{reset}         Filter size (small, medium, large, or bytes)\n");
+        fossil_io_printf("  {cyan}-T, --type TYPE{reset}         Filter by file or dir\n");
+        fossil_io_printf("  {cyan}-d, --depth DEPTH{reset}       Limit recursive traversal depth\n");
+        fossil_io_printf("  {cyan}--human-readable{reset}        Display human-readable sizes\n");
         return 0;
     }
 

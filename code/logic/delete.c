@@ -43,17 +43,17 @@
 
 static void delete_usage(void)
 {
-    fossil_io_puts("{bold}Usage:{reset} {cyan}delete{reset} [options] <path> [...]\n"
-                   "  {green}-h{reset}, {green}--help{reset}                 Show this help\n"
-                   "  {green}-r{reset}, {green}--recursive{reset}            Delete directories recursively\n"
-                   "  {green}-f{reset}, {green}--force{reset}                Do not ask for confirmation\n"
-                   "  {green}-i{reset}, {green}--interactive{reset}          Ask before each removal\n"
-                   "  {green}-t{reset}, {green}--trash{reset}                Move items to the platform trash when possible\n"
-                   "  {green}-w{reset}, {green}--wipe{reset}                 Wipe file contents before removal\n"
-                   "  {green}-s{reset}, {green}--shred{reset}                Securely overwrite then remove files\n"
-                   "  {green}-o{reset}, {green}--older-than <time>{reset}    e.g. 30d, 12h, 1y\n"
-                   "  {green}-l{reset}, {green}--larger-than <size>{reset}   e.g. 10K, 5M, 1G\n"
-                   "  {green}-e{reset}, {green}--empty{reset}                Act only on empty files/directories");
+    fossil_io_puts("{blue,bold}Usage:{reset} fossil delete [options] <path> [...]\n"
+                   "  {cyan}-h, --help{reset}                 Show this help\n"
+                   "  {cyan}-r, --recursive{reset}            Delete directories recursively\n"
+                   "  {cyan}-f, --force{reset}                Do not ask for confirmation\n"
+                   "  {cyan}-i, --interactive{reset}          Ask before each removal\n"
+                   "  {cyan}-t, --trash{reset}                Move items to the platform trash when possible\n"
+                   "  {cyan}-w, --wipe{reset}                 Wipe file contents before removal\n"
+                   "  {cyan}-s, --shred{reset}                Securely overwrite then remove files\n"
+                   "  {cyan}-o, --older-than <time>{reset}    e.g. 30d, 12h, 1y\n"
+                   "  {cyan}-l, --larger-than <size>{reset}   e.g. 10K, 5M, 1G\n"
+                   "  {cyan}-e, --empty{reset}                Act only on empty files/directories");
 }
 
 static double delete_parse_number(const char *text)

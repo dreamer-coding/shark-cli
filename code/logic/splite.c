@@ -126,7 +126,7 @@ int fossil_command_splite(int help, const char *lines,
     fossil_io_filesys_file_t *input = FOSSIL_STDIN;
 
     if (help) {
-        fossil_io_printf("{bold}Usage:{reset} splite [OPTIONS]\n"
+        fossil_io_printf("{blue,bold}Usage:{reset} splite [OPTIONS]\n"
                          "  {cyan}-l, --lines COUNT{reset}   split after COUNT lines\n"
                          "  {cyan}-n, --number COUNT{reset}  split into COUNT chunks (line mode)\n"
                          "  {cyan}-b, --bytes SIZE{reset}    split after SIZE bytes (K, M, G)\n"

@@ -27,13 +27,13 @@ int fossil_command_rewrite(int help, int append, int backup,
                            int force, const char *encoding, int permissions)
 {
     static const char usage[] =
-        "{bold}{cyan}Usage:{reset} rewrite [OPTIONS]\n"
-        "  {bold}-h, --help{reset}           Show this help message\n"
-        "  {bold}-a, --append{reset}         Append input instead of replacing output\n"
-        "  {bold}-b, --backup{reset}         Preserve the original before rewriting\n"
-        "  {bold}-f, --force{reset}          Allow protected-file rewrites\n"
-        "  {bold}-e, --encoding{reset} ENC   Select text encoding (default: utf-8)\n"
-        "  {bold}-p, --permissions{reset} P  Set rewritten file permissions\n";
+        "{blue,bold}Usage:{reset} fossil rewrite [options]\n"
+        "  {cyan}-h, --help{reset}              Show this help\n"
+        "  {cyan}-a, --append{reset}           Append input instead of replacing output\n"
+        "  {cyan}-b, --backup{reset}           Preserve the original before rewriting\n"
+        "  {cyan}-f, --force{reset}            Allow protected-file rewrites\n"
+        "  {cyan}-e, --encoding ENC{reset}     Select text encoding (default: utf-8)\n"
+        "  {cyan}-p, --permissions P{reset}    Set rewritten file permissions\n";
 
     char backup_path[FOSSIL_FILESYS_MAX_PATH + 5];
     unsigned char buffer[4096];

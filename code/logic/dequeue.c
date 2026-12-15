@@ -129,7 +129,13 @@ int fossil_command_dedupe(int help, int hash, int delete_files,
     size_t j;
 
     if (help) {
-        fossil_io_printf("{bold}Usage:{reset} dedupe [-d|--hash] [-l|--link] [-i|--interactive] [-m|--min-size SIZE] [--delete]\n");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil dedupe [options]\n");
+        fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
+        fossil_io_printf("  {cyan}-d, --hash{reset}              Use SHA-256 hashes for duplicate detection\n");
+        fossil_io_printf("  {cyan}-l, --link{reset}              Replace duplicates with links\n");
+        fossil_io_printf("  {cyan}-i, --interactive{reset}       Ask before deleting or linking\n");
+        fossil_io_printf("  {cyan}-m, --min-size SIZE{reset}     Minimum file size (K, M, or G)\n");
+        fossil_io_printf("  {cyan}--delete{reset}                Delete duplicate files\n");
         fossil_io_printf("  Recursively find duplicate files in the current directory.\n");
         fossil_io_printf("  SIZE may end with K, M, or G (default: 0 bytes).\n");
         return 0;

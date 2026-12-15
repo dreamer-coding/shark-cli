@@ -244,16 +244,16 @@ int fossil_command_copy(int help, int recursive, int update,
 {
     if (help)
     {
-        fossil_io_puts("Usage: copy [OPTIONS] SOURCE DESTINATION");
-        fossil_io_puts("  -r, --recursive       Copy directories recursively");
-        fossil_io_puts("  -u, --update          Copy only when the source is newer");
-        fossil_io_puts("  -p, --parents         Preserve parent directory paths");
-        fossil_io_puts("  -c, --checksum        Verify copied file contents");
-        fossil_io_puts("  -P, --progress        Report copy progress");
-        fossil_io_puts("  -i, --interactive     Ask before overwriting");
-        fossil_io_puts("  -f, --force           Overwrite without restrictions");
-        fossil_io_puts("  -x, --exclude PATTERN Exclude matching paths");
-        fossil_io_puts("  -I, --include PATTERN Include matching paths");
+        fossil_io_printf("{blue,bold}Usage:{reset} fossil copy [OPTIONS] SOURCE DESTINATION\n");
+        fossil_io_printf("  {cyan}-r, --recursive{reset}       Copy directories recursively\n");
+        fossil_io_printf("  {cyan}-u, --update{reset}          Copy only when the source is newer\n");
+        fossil_io_printf("  {cyan}-p, --parents{reset}         Preserve parent directory paths\n");
+        fossil_io_printf("  {cyan}-c, --checksum{reset}        Verify copied file contents\n");
+        fossil_io_printf("  {cyan}-P, --progress{reset}        Report copy progress\n");
+        fossil_io_printf("  {cyan}-i, --interactive{reset}     Ask before overwriting\n");
+        fossil_io_printf("  {cyan}-f, --force{reset}           Overwrite without restrictions\n");
+        fossil_io_printf("  {cyan}-x, --exclude PATTERN{reset} Exclude matching paths\n");
+        fossil_io_printf("  {cyan}-I, --include PATTERN{reset} Include matching paths\n");
         return 0;
     }
 
