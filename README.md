@@ -25,21 +25,21 @@ Shark CLI is a modern, all-in-one file and system administration power tool buil
 | `--color`    | Enable color for all output. (`"enable",disable,auto`) |
 | `--clear`    | Clear terminal or console output.                      |
 
-| **Command**    | **Description**                                      | **Key_Flags**                                      | **Subcommands**                  |
-|----------------|------------------------------------------------------|----------------------------------------------------|----------------------------------|
-| `help`         | Display help for Shark CLI or a specific command     | `--examples`, `--manual`, `--ask`                  | —                                |
-| `show`         | Display files and directories                        | `-a`, `-l`, `-h`, `-r`, `--time`, `--match`, `--size`, `--type` | `this`, `sort`, `format`, `help` |
-| `copy`         | Copy files or directories                            | `-r`, `-u`, `-p`, `--checksum`, `--progress`, `-i`, `-f` | `help`                           |
-| `move`         | Move or rename files and directories                 | `-f`, `-i`, `-b`, `--atomic`, `--progress`         | `help`                           |
-| `swap`         | Atomically exchange two files or directories         | `-f`, `-i`, `-b`, `--atomic`, `--temp`, `--no-cross-device` | `help`                        |
-| `delete`       | Delete files or directories (safe by default)        | `-r`, `-f`, `-i`, `--trash`, `--wipe`, `--shred`, `--older-than`, `--larger-than` | `help`          |
-| `create`       | Create new files or directories                      | `-p`, `--type`                                     | `help`                           |
-| `merge`        | Merge multiple files or directories                  | `-f`, `-i`, `-b`, `--strategy`, `--progress`       | `help`                           |
-| `search`       | Search for files by name or content                  | `-r`, `-n`, `-c`, `-i`, `-p`                       | `help`                           |
-| `archive`      | Create, extract, or list archives                    | `-c`, `-x`, `-l`, `-f`, `-p`, `--compress`         | `help`                           |
-| `introspect`   | Deep inspection of a file                            | `--head`, `--tail`, `--count`, `--size`, `--time`, `--type`, `--find` | `help`                    |
-| `dedupe`       | Detect and handle duplicate files                    | `--dir`, `--hash`, `--delete`, `--link`, `--interactive` | `help`                        |
-| `undo`         | Revert previous file operations                      | `--last`, `--file`, `--interactive`                | `help`                           |
+| **Command**     | **Description**                                      | **Key Flags**                                                                 | **Subcommands**                          |
+|-----------------|------------------------------------------------------|-------------------------------------------------------------------------------|------------------------------------------|
+| `help`          | Display help for Shark CLI or a specific command     | `--examples`, `--manual`, `--ask`                                            | —                                        |
+| `show`          | Display files and directories                        | `-a`, `-l`, `-h`, `-r`, `--time`, `--match`, `--size`, `--type`, `--depth`  | `this`, `sort`, `format`, `tree`, `help` |
+| `copy`          | Copy files or directories                            | `-r`, `-u`, `-p`, `--checksum`, `--progress`, `-i`, `-f`, `--exclude`, `--include` | `help`                             |
+| `move`          | Move or rename files and directories                 | `-f`, `-i`, `-b`, `--atomic`, `--progress`, `--exclude`                      | `help`                                   |
+| `swap`          | Atomically exchange two files or directories         | `-f`, `-i`, `-b`, `--atomic`, `--temp`, `--no-cross-device`                  | `help`                                   |
+| `delete`        | Delete files or directories (safe by default)        | `-r`, `-f`, `-i`, `--trash`, `--wipe`, `--shred`, `--older-than`, `--larger-than`, `--empty` | `help`                    |
+| `create`        | Create new files or directories                      | `-p`, `--type`, `--mode`                                                     | `file`, `dir`, `help`                    |
+| `merge`         | Merge multiple files or directories                  | `-f`, `-i`, `-b`, `--strategy`, `--progress`, `--exclude`                    | `help`                                   |
+| `search`        | Search for files by name or content                  | `-r`, `-n`, `-c`, `-i`, `--type`, `--size`, `--max-depth`                    | `name`, `content`, `help`                |
+| `archive`       | Create, extract, or list archives                    | `-c`, `-x`, `-l`, `-f`, `-p`, `--compress`, `--exclude`                      | `create`, `extract`, `list`, `help`      |
+| `introspect`    | Deep inspection of a file                            | `--head`, `--tail`, `--count`, `--size`, `--time`, `--type`, `--find`, `--meta` | `head`, `tail`, `meta`, `type`, `help` |
+| `dedupe`        | Detect and handle duplicate files                    | `--hash`, `--delete`, `--link`, `--interactive`, `--min-size`                | `scan`, `remove`, `link`, `help`         |
+| `undo`          | Revert previous file operations                      | `--last`, `--file`, `--interactive`, `--list`                                | `list`, `last`, `help`                   |
 
 ## **Prerequisites**
 
