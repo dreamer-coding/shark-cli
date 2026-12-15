@@ -102,6 +102,8 @@ static double delete_parse_seconds(const char *text)
     return value;
 }
 
+static int delete_dir_is_empty(const char *path);
+
 static int delete_passes_filters(const char *path, const char *older_than,
                                  const char *larger_than, int empty)
 {
