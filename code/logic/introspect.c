@@ -37,6 +37,33 @@ static void fossil_introspect_help(void)
     fossil_io_printf("  {cyan}-m, --meta{reset}       Show metadata\n");
 }
 
+static const char *fossil_introspect_resolve_path(void)
+{
+    int positional_only = 0;
+
+    for (int i = 1; i < 128; ++i) {
+        const char *arg = fossil_io_args_get(i);
+        if (!arg || arg[0] == '\0')
+            break;
+
+        if (!positional_only && strcmp(arg, "--") == 0) {
+            positional_only = 1;
+            continue;
+        }
+
+        if (!positional_only && arg[0] == '-') {
+            if (strcmp(arg, "-f") == 0 || strcmp(arg, "--find") == 0) {
+                ++i;
+            }
+            continue;
+        }
+
+        return arg;
+    }
+
+    return NULL;
+}
+
 static void fossil_introspect_print_time(time_t value)
 {
     char buffer[64];
@@ -241,7 +268,7 @@ int fossil_command_introspect(int help, int head, int tail,
         return 0;
     }
 
-    path = fossil_app_get_arg(1);
+    path = fossil_introspect_resolve_path();
     if (!path || path[0] == '\0') {
         fossil_io_printf("{red,bold}Error:{reset} missing path argument\n");
         fossil_introspect_help();

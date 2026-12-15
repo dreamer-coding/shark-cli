@@ -190,7 +190,7 @@ static char **fossil_move_argv(int *count)
     result[n++] = data;
     for (i = 0; (size_t)i < length; ++i) {
         if (data[i] == '\0') {
-            if (i + 1 < length) result[n++] = data + i + 1;
+            if ((size_t)i + 1 < length) result[n++] = data + i + 1;
         }
     }
     *count = n;

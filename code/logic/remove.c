@@ -87,12 +87,9 @@ int fossil_command_remove(int help, int recursive, int force,
             fossil_io_printf("{bold}{red}fossil remove:{reset} --trash and --wipe cannot be used together\n");
             result = 1;
         } else if (larger_than != NULL) {
-            char *end = NULL;
+            unsigned long long parsed_size;
 
-            errno = 0;
-            (void)strtoull(larger_than, &end, 10);
-            if (larger_than[0] == '\0' || errno == ERANGE ||
-                end == NULL || *end != '\0') {
+            if (!fossil_remove_parse_size(larger_than, &parsed_size)) {
                 fossil_io_printf("{bold}{red}fossil remove:{reset} invalid size for --larger-than: %s\n",
                                  larger_than);
                 result = 1;
