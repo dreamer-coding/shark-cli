@@ -57,27 +57,27 @@ static fossil_io_archive_type_t archive_type_from_path(const char *path) {
     if (detected != FOSSIL_IO_ARCHIVE_UNKNOWN)
         return detected;
 
-    const char *dot = strrchr(path, '.');
-    if (!dot)
-        return FOSSIL_IO_ARCHIVE_TAR;
-
-    if (strstr(path, ".tar.gz") || strstr(path, ".tgz")) return FOSSIL_IO_ARCHIVE_TARGZ;
-    if (strstr(path, ".tar.bz2") || strstr(path, ".tbz2")) return FOSSIL_IO_ARCHIVE_TARBZ2;
-    if (strstr(path, ".tar.xz") || strstr(path, ".txz")) return FOSSIL_IO_ARCHIVE_TARXZ;
-    if (strstr(path, ".tar.lz4")) return FOSSIL_IO_ARCHIVE_TARLZ4;
-    if (strstr(path, ".tar.zst") || strstr(path, ".tzst")) return FOSSIL_IO_ARCHIVE_TARZST;
-    if (!strcmp(dot, ".zip")) return FOSSIL_IO_ARCHIVE_ZIP;
-    if (!strcmp(dot, ".tar")) return FOSSIL_IO_ARCHIVE_TAR;
-    if (!strcmp(dot, ".rar")) return FOSSIL_IO_ARCHIVE_RAR;
-    if (!strcmp(dot, ".7z")) return FOSSIL_IO_ARCHIVE_7Z;
-    if (!strcmp(dot, ".cab")) return FOSSIL_IO_ARCHIVE_CAB;
-    if (!strcmp(dot, ".ace")) return FOSSIL_IO_ARCHIVE_ACE;
-    if (!strcmp(dot, ".iso")) return FOSSIL_IO_ARCHIVE_ISO;
-    if (!strcmp(dot, ".bz2")) return FOSSIL_IO_ARCHIVE_BZ2;
-    if (!strcmp(dot, ".gz")) return FOSSIL_IO_ARCHIVE_GZ;
-    if (!strcmp(dot, ".xz")) return FOSSIL_IO_ARCHIVE_XZ;
-    if (!strcmp(dot, ".lz4")) return FOSSIL_IO_ARCHIVE_LZ4;
-    if (!strcmp(dot, ".zst")) return FOSSIL_IO_ARCHIVE_ZSTD;
+    if (fossil_io_cstring_case_ends_with(path, ".tar.gz") ||
+        fossil_io_cstring_case_ends_with(path, ".tgz")) return FOSSIL_IO_ARCHIVE_TARGZ;
+    if (fossil_io_cstring_case_ends_with(path, ".tar.bz2") ||
+        fossil_io_cstring_case_ends_with(path, ".tbz2")) return FOSSIL_IO_ARCHIVE_TARBZ2;
+    if (fossil_io_cstring_case_ends_with(path, ".tar.xz") ||
+        fossil_io_cstring_case_ends_with(path, ".txz")) return FOSSIL_IO_ARCHIVE_TARXZ;
+    if (fossil_io_cstring_case_ends_with(path, ".tar.lz4")) return FOSSIL_IO_ARCHIVE_TARLZ4;
+    if (fossil_io_cstring_case_ends_with(path, ".tar.zst") ||
+        fossil_io_cstring_case_ends_with(path, ".tzst")) return FOSSIL_IO_ARCHIVE_TARZST;
+    if (fossil_io_cstring_case_ends_with(path, ".zip")) return FOSSIL_IO_ARCHIVE_ZIP;
+    if (fossil_io_cstring_case_ends_with(path, ".tar")) return FOSSIL_IO_ARCHIVE_TAR;
+    if (fossil_io_cstring_case_ends_with(path, ".rar")) return FOSSIL_IO_ARCHIVE_RAR;
+    if (fossil_io_cstring_case_ends_with(path, ".7z")) return FOSSIL_IO_ARCHIVE_7Z;
+    if (fossil_io_cstring_case_ends_with(path, ".cab")) return FOSSIL_IO_ARCHIVE_CAB;
+    if (fossil_io_cstring_case_ends_with(path, ".ace")) return FOSSIL_IO_ARCHIVE_ACE;
+    if (fossil_io_cstring_case_ends_with(path, ".iso")) return FOSSIL_IO_ARCHIVE_ISO;
+    if (fossil_io_cstring_case_ends_with(path, ".bz2")) return FOSSIL_IO_ARCHIVE_BZ2;
+    if (fossil_io_cstring_case_ends_with(path, ".gz")) return FOSSIL_IO_ARCHIVE_GZ;
+    if (fossil_io_cstring_case_ends_with(path, ".xz")) return FOSSIL_IO_ARCHIVE_XZ;
+    if (fossil_io_cstring_case_ends_with(path, ".lz4")) return FOSSIL_IO_ARCHIVE_LZ4;
+    if (fossil_io_cstring_case_ends_with(path, ".zst")) return FOSSIL_IO_ARCHIVE_ZSTD;
     return FOSSIL_IO_ARCHIVE_TAR;
 }
 
@@ -119,10 +119,11 @@ int fossil_command_archive(int help, int create, int extract,
         return 1;
     }
 
-    if (snprintf(archive_path, sizeof(archive_path), "%s", file) >= (int)sizeof(archive_path)) {
+    if (fossil_io_cstring_length_safe(file, sizeof(archive_path)) >= sizeof(archive_path)) {
         fprintf(stderr, "archive: archive file name is too long\n");
         return 1;
     }
+    memcpy(archive_path, file, fossil_io_cstring_length(file) + 1);
     archive_normalize_path(archive_path);
 
     if (compress && *compress) {
@@ -191,11 +192,12 @@ int fossil_command_archive(int help, int create, int extract,
 
         if (exclude && *exclude) {
             char exclude_path[FOSSIL_FILESYS_MAX_PATH];
-            if (snprintf(exclude_path, sizeof(exclude_path), "%s", exclude) >= (int)sizeof(exclude_path)) {
+            if (fossil_io_cstring_length_safe(exclude, sizeof(exclude_path)) >= sizeof(exclude_path)) {
                 fossil_io_archive_close(archive);
                 fprintf(stderr, "archive: exclude path is too long\n");
                 return 1;
             }
+            memcpy(exclude_path, exclude, fossil_io_cstring_length(exclude) + 1);
             archive_normalize_path(exclude_path);
             fossil_io_archive_remove(archive, exclude_path);
         }

@@ -17,21 +17,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
-#include <ctype.h>
 
-#ifdef _WIN32
-#include <direct.h>
-#include <io.h>
-#define fossil_mkdir(path) _mkdir(path)
-#define fossil_stat _stat
-#define fossil_dirent _finddata_t
-#else
-#include <sys/stat.h>
+#ifndef _WIN32
 #include <dirent.h>
-#include <unistd.h>
-#define fossil_mkdir(path) mkdir((path), 0777)
-#define fossil_stat stat
-#define fossil_dirent dirent
+#include <sys/types.h>
 #endif
 
 #ifndef FOSSIL_FILESYS_PATHSEP
@@ -45,7 +34,7 @@
 static void fossil_compare_join_path(char *out, size_t out_size,
                                      ccstring left, ccstring name)
 {
-    size_t len = left ? strlen(left) : 0;
+    size_t len = left ? fossil_io_cstring_length(left) : 0;
     int needs_separator = len > 0 &&
                           left[len - 1] != '/' && left[len - 1] != '\\';
 
@@ -57,42 +46,71 @@ static void fossil_compare_join_path(char *out, size_t out_size,
 
 static int fossil_compare_is_directory(ccstring path)
 {
-#ifdef _WIN32
-    struct _stat st;
-#else
-    struct stat st;
-#endif
-    if (fossil_stat(path, &st) != 0)
-        return 0;
-#ifdef _WIN32
-    return (st.st_mode & _S_IFDIR) != 0;
-#else
-    return S_ISDIR(st.st_mode);
-#endif
+    int32_t result = fossil_io_filesys_dir_exists(path);
+    return result > 0;
+}
+
+typedef struct {
+    fossil_io_filesys_file_t *file;
+    unsigned char buffer[4096];
+    size_t position;
+    size_t length;
+    int eof;
+} fossil_compare_reader_t;
+
+static int fossil_compare_read_line(fossil_compare_reader_t *reader,
+                                    char *line, size_t line_size)
+{
+    size_t used = 0;
+
+    while (used + 1 < line_size) {
+        if (reader->position == reader->length) {
+            if (reader->eof)
+                break;
+            reader->length = fossil_io_filesys_file_read(
+                reader->file, reader->buffer, 1, sizeof(reader->buffer));
+            reader->position = 0;
+            if (reader->length == 0) {
+                reader->eof = 1;
+                break;
+            }
+        }
+
+        line[used] = (char)reader->buffer[reader->position++];
+        if (line[used++] == '\n')
+            break;
+    }
+
+    line[used] = '\0';
+    return used != 0;
 }
 
 static int fossil_compare_files(ccstring left, ccstring right,
                                 int ignore_case, int brief,
                                 size_t *line_number)
 {
-    FILE *a = fopen(left, "rb");
-    FILE *b = fopen(right, "rb");
+    fossil_io_filesys_file_t a = {0}, b = {0};
+    fossil_compare_reader_t reader_a = {0}, reader_b = {0};
     char al[4096], bl[4096];
+    int opened_a = fossil_io_filesys_file_open(&a, left, "rb") == 0;
+    int opened_b = opened_a &&
+                   fossil_io_filesys_file_open(&b, right, "rb") == 0;
 
-    if (!a || !b) {
-        if (a)
-            fclose(a);
-        if (b)
-            fclose(b);
+    if (!opened_a || !opened_b) {
+        if (opened_a)
+            fossil_io_filesys_file_close(&a);
         fossil_io_printf("{red}compare: cannot open '%s' or '%s': %s{reset}\n",
                          left, right, strerror(errno));
         return -1;
     }
 
+    reader_a.file = &a;
+    reader_b.file = &b;
+
     *line_number = 0;
     for (;;) {
-        char *ra = fgets(al, sizeof(al), a);
-        char *rb = fgets(bl, sizeof(bl), b);
+        int ra = fossil_compare_read_line(&reader_a, al, sizeof(al));
+        int rb = fossil_compare_read_line(&reader_b, bl, sizeof(bl));
         int equal = ra && rb;
 
         if (ra || rb)
@@ -110,8 +128,8 @@ static int fossil_compare_files(ccstring left, ccstring right,
             break;
 
         if (!equal) {
-            fclose(a);
-            fclose(b);
+            fossil_io_filesys_file_close(&a);
+            fossil_io_filesys_file_close(&b);
             if (!brief)
                 fossil_io_printf("{yellow}difference{reset}: %s | %s (line %lu)\n",
                                  left, right, (unsigned long)*line_number);
@@ -119,8 +137,8 @@ static int fossil_compare_files(ccstring left, ccstring right,
         }
     }
 
-    fclose(a);
-    fclose(b);
+    fossil_io_filesys_file_close(&a);
+    fossil_io_filesys_file_close(&b);
     return 0;
 }
 
@@ -134,7 +152,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
     char pattern[4096];
     struct _finddata_t info;
     intptr_t handle;
-    snprintf(pattern, sizeof(pattern), "%s\\*", left);
+    fossil_compare_join_path(pattern, sizeof(pattern), left, "*");
     handle = _findfirst(pattern, &info);
     if (handle == -1) {
         fprintf(stderr, "compare: cannot read directory '%s': %s\n",
@@ -144,10 +162,11 @@ static int fossil_compare_directory(ccstring left, ccstring right,
 
     do {
         char lp[4096], rp[4096];
-        if (strcmp(info.name, ".") == 0 || strcmp(info.name, "..") == 0)
+        if (fossil_io_cstring_compare(info.name, ".") == 0 ||
+            fossil_io_cstring_compare(info.name, "..") == 0)
             continue;
-        snprintf(lp, sizeof(lp), "%s\\%s", left, info.name);
-        snprintf(rp, sizeof(rp), "%s\\%s", right, info.name);
+        fossil_compare_join_path(lp, sizeof(lp), left, info.name);
+        fossil_compare_join_path(rp, sizeof(rp), right, info.name);
 
         if (fossil_compare_is_directory(lp) && !fossil_compare_is_directory(rp)) {
             ++(*missing);
@@ -160,22 +179,18 @@ static int fossil_compare_directory(ccstring left, ccstring right,
             if (!brief)
                 printf("only in %s: %s\n", right, info.name);
         } else if (fossil_compare_is_directory(lp)) {
-            if (recursive) {
-                if (fossil_compare_directory(lp, rp, recursive, ignore_case,
-                                             summary, brief, different,
-                                             compared, missing) != 0)
-                    ++(*missing);
-            }
+            if (recursive)
+                fossil_compare_directory(lp, rp, recursive, ignore_case,
+                                         summary, brief, different,
+                                         compared, missing);
         } else {
             ++(*compared);
-            FILE *probe = fopen(rp, "rb");
-            if (!probe) {
+            if (!fossil_io_filesys_exists(rp)) {
                 ++(*missing);
                 ++(*different);
                 if (!brief)
                     printf("only in %s: %s\n", left, info.name);
             } else {
-                fclose(probe);
                 size_t line = 0;
                 int result = fossil_compare_files(lp, rp, ignore_case, brief, &line);
                 if (result < 0)
@@ -187,8 +202,23 @@ static int fossil_compare_directory(ccstring left, ccstring right,
     } while (_findnext(handle, &info) == 0);
     _findclose(handle);
 
-    if (!summary) {
-        /* Right-only entries are reported below with a second pass. */
+    fossil_compare_join_path(pattern, sizeof(pattern), right, "*");
+    handle = _findfirst(pattern, &info);
+    if (handle != -1) {
+        do {
+            char lp[4096];
+            if (fossil_io_cstring_compare(info.name, ".") == 0 ||
+                fossil_io_cstring_compare(info.name, "..") == 0)
+                continue;
+            fossil_compare_join_path(lp, sizeof(lp), left, info.name);
+            if (!fossil_io_filesys_exists(lp)) {
+                ++(*missing);
+                ++(*different);
+                if (!brief)
+                    printf("only in %s: %s\n", right, info.name);
+            }
+        } while (_findnext(handle, &info) == 0);
+        _findclose(handle);
     }
 #else
     DIR *dir = opendir(left);
@@ -201,10 +231,11 @@ static int fossil_compare_directory(ccstring left, ccstring right,
 
     while ((entry = readdir(dir)) != NULL) {
         char lp[4096], rp[4096];
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+        if (fossil_io_cstring_compare(entry->d_name, ".") == 0 ||
+            fossil_io_cstring_compare(entry->d_name, "..") == 0)
             continue;
-        snprintf(lp, sizeof(lp), "%s/%s", left, entry->d_name);
-        snprintf(rp, sizeof(rp), "%s/%s", right, entry->d_name);
+        fossil_compare_join_path(lp, sizeof(lp), left, entry->d_name);
+        fossil_compare_join_path(rp, sizeof(rp), right, entry->d_name);
 
         if (fossil_compare_is_directory(lp) && !fossil_compare_is_directory(rp)) {
             ++(*missing);
@@ -217,22 +248,18 @@ static int fossil_compare_directory(ccstring left, ccstring right,
             if (!brief)
                 printf("only in %s: %s\n", right, entry->d_name);
         } else if (fossil_compare_is_directory(lp)) {
-            if (recursive) {
-                if (fossil_compare_directory(lp, rp, recursive, ignore_case,
-                                             summary, brief, different,
-                                             compared, missing) != 0)
-                    ++(*missing);
-            }
+            if (recursive)
+                fossil_compare_directory(lp, rp, recursive, ignore_case,
+                                         summary, brief, different,
+                                         compared, missing);
         } else {
             ++(*compared);
-            FILE *probe = fopen(rp, "rb");
-            if (!probe) {
+            if (!fossil_io_filesys_exists(rp)) {
                 ++(*missing);
                 ++(*different);
                 if (!brief)
-                printf("only in %s: %s\n", left, entry->d_name);
+                    printf("only in %s: %s\n", left, entry->d_name);
             } else {
-                fclose(probe);
                 size_t line = 0;
                 int result = fossil_compare_files(lp, rp, ignore_case, brief, &line);
                 if (result < 0)
@@ -243,8 +270,28 @@ static int fossil_compare_directory(ccstring left, ccstring right,
         }
     }
     closedir(dir);
+
+    dir = opendir(right);
+    if (!dir)
+        return -1;
+
+    while ((entry = readdir(dir)) != NULL) {
+        char lp[4096];
+        if (fossil_io_cstring_compare(entry->d_name, ".") == 0 ||
+            fossil_io_cstring_compare(entry->d_name, "..") == 0)
+            continue;
+        fossil_compare_join_path(lp, sizeof(lp), left, entry->d_name);
+        if (!fossil_io_filesys_exists(lp)) {
+            ++(*missing);
+            ++(*different);
+            if (!brief)
+                printf("only in %s: %s\n", right, entry->d_name);
+        }
+    }
+    closedir(dir);
 #endif
 
+    (void)summary;
     return 0;
 }
 

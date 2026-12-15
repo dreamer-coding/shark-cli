@@ -12,28 +12,10 @@
  * -----------------------------------------------------------------------------
  */
 #include "fossil/code/rewrite.h"
+#include "fossil/io/cstring.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#include <sys/stat.h>
-#else
-#include <fcntl.h>
-#include <unistd.h>
-#include <sys/stat.h>
-#endif
-
-#ifndef FOSSIL_FILESYS_PATHSEP
-#ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
-#endif
 
 /**
  * @brief Rewrite file content with optional formatting or access changes.
@@ -53,13 +35,13 @@ int fossil_command_rewrite(int help, int append, int backup,
         "  {bold}-e, --encoding{reset} ENC   Select text encoding (default: utf-8)\n"
         "  {bold}-p, --permissions{reset} P  Set rewritten file permissions\n";
 
-    char encoding_name[32];
+    char backup_path[FOSSIL_FILESYS_MAX_PATH + 5];
     unsigned char buffer[4096];
     size_t i;
     size_t length;
     int status = 0;
-    int backup_requested = backup;
-    int protected_allowed = force;
+    fossil_io_filesys_file_t *input = FOSSIL_STDIN;
+    fossil_io_filesys_file_t *output = FOSSIL_STDOUT;
 
     if (help) {
         fossil_io_puts(usage);
@@ -69,62 +51,64 @@ int fossil_command_rewrite(int help, int append, int backup,
     if (encoding == NULL || *encoding == '\0')
         encoding = "utf-8";
 
-    if (strlen(encoding) >= sizeof(encoding_name)) {
+    if (fossil_io_cstring_length(encoding) >= 32) {
         fossil_io_printf("{bold}{red}rewrite:{reset} encoding name is too long\n");
         status = 1;
     } else {
-        for (i = 0; encoding[i] != '\0'; ++i)
-            encoding_name[i] = (char)tolower((unsigned char)encoding[i]);
-        encoding_name[i] = '\0';
-
-        if (strcmp(encoding_name, "utf-8") != 0 &&
-            strcmp(encoding_name, "utf8") != 0 &&
-            strcmp(encoding_name, "ascii") != 0) {
+        if (!fossil_io_cstring_iequals(encoding, "utf-8") &&
+            !fossil_io_cstring_iequals(encoding, "utf8") &&
+            !fossil_io_cstring_iequals(encoding, "ascii")) {
             fossil_io_printf("{bold}{red}rewrite:{reset} unsupported encoding: %s\n", encoding);
             status = 1;
         }
     }
 
-    if (status == 0 && (permissions < 0 || permissions > 0777)) {
+    if (status == 0 && (permissions < -1 || permissions > 0777)) {
         fossil_io_printf("{bold}{red}rewrite:{reset} permissions must be between 0000 and 0777\n");
         status = 1;
     }
 
-#ifdef _WIN32
-    if (status == 0) {
-        (void)_setmode(_fileno(stdin), _O_BINARY);
-        (void)_setmode(_fileno(stdout), _O_BINARY);
+    if (status == 0 && (input == NULL || output == NULL)) {
+        fossil_io_printf("{bold}{red}rewrite:{reset} filesystem stream is unavailable\n");
+        status = 1;
     }
-#else
-    if (status == 0 && append) {
-        int fd = fileno(stdout);
-        int flags = fcntl(fd, F_GETFL);
-        if (flags >= 0 && fcntl(fd, F_SETFL, flags | O_APPEND) < 0 && protected_allowed) {
-            /* Force permits caller-level handling of protected destinations. */
+
+    if (status == 0 && backup) {
+        int path_length;
+        int exists;
+
+        if (output->base.path[0] == '\0') {
+            fossil_io_printf("{bold}{red}rewrite:{reset} backup requires an output file path\n");
             status = 1;
-            fossil_io_printf("{bold}{red}rewrite:{reset} failed to enable append mode\n");
-        } else if (flags < 0) {
-            status = 1;
-            fossil_io_printf("{bold}{red}rewrite:{reset} failed to inspect append destination\n");
+        } else {
+            path_length = snprintf(backup_path, sizeof(backup_path), "%s.bak", output->base.path);
+            if (path_length < 0 || (size_t)path_length >= sizeof(backup_path)) {
+                fossil_io_printf("{bold}{red}rewrite:{reset} backup path is too long\n");
+                status = 1;
+            } else {
+                exists = fossil_io_filesys_exists(output->base.path);
+                if (exists < 0 || (exists > 0 &&
+                    fossil_io_filesys_copy(output->base.path, backup_path, true) < 0)) {
+                    fossil_io_printf("{bold}{red}rewrite:{reset} failed to create backup\n");
+                    status = 1;
+                }
+            }
         }
     }
-#endif
 
-    /* Stream transport keeps destination handling with the caller.
-       Backup is meaningful when the caller installs the rewritten content;
-       force is meaningful for protected destination handling. */
-    if (status == 0 && backup_requested) {
-        if (protected_allowed)
-            (void)FOSSIL_FILESYS_PATHSEP;
-        else
-            (void)FOSSIL_FILESYS_PATHSEP;
+    if (status == 0 && append) {
+        output->append_mode = true;
+        if (fossil_io_filesys_file_seek(output, 0, SEEK_END) < 0) {
+            fossil_io_printf("{bold}{red}rewrite:{reset} failed to seek to end of output\n");
+            status = 1;
+        }
     }
 
     if (status == 0) {
-        int is_ascii = (strcmp(encoding_name, "ascii") == 0);
+        int is_ascii = fossil_io_cstring_iequals(encoding, "ascii");
 
         while (status == 0 &&
-               (length = fread(buffer, 1, sizeof(buffer), stdin)) != 0) {
+               (length = fossil_io_filesys_file_read(input, buffer, 1, sizeof(buffer))) != 0) {
             if (is_ascii) {
                 for (i = 0; i < length; ++i) {
                     if (buffer[i] > 0x7f) {
@@ -135,30 +119,28 @@ int fossil_command_rewrite(int help, int append, int backup,
                 }
             }
 
-            if (status == 0 && fwrite(buffer, 1, length, stdout) != length) {
+            if (status == 0 && fossil_io_filesys_file_write(output, buffer, 1, length) != length) {
                 fossil_io_printf("{bold}{red}rewrite:{reset} failed to write output\n");
                 status = 1;
             }
         }
 
-        if (status == 0 && ferror(stdin)) {
-            fossil_io_printf("{bold}{red}rewrite:{reset} failed to read input\n");
-            status = 1;
-        }
-
-        if (status == 0 && fflush(stdout) != 0) {
+        if (status == 0 && fossil_io_filesys_file_flush(output) < 0) {
             fossil_io_printf("{bold}{red}rewrite:{reset} failed to flush output\n");
             status = 1;
         }
 
-#ifndef _WIN32
         if (status == 0 && permissions >= 0) {
-            if (fchmod(fileno(stdout), (mode_t)permissions) != 0 && !protected_allowed) {
+            fossil_io_filesys_perms_t perms;
+            perms.read = (permissions & 0444) != 0;
+            perms.write = (permissions & 0222) != 0;
+            perms.execute = (permissions & 0111) != 0;
+            if (output->base.path[0] == '\0' ||
+                (fossil_io_filesys_file_set_perms(output->base.path, perms) < 0 && !force)) {
                 fossil_io_printf("{bold}{red}rewrite:{reset} failed to set output permissions\n");
                 status = 1;
             }
         }
-#endif
     }
 
     return status;

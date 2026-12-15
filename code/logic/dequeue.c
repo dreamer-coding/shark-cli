@@ -45,8 +45,8 @@ static void dequeue_free_files(dequeue_file *files, size_t count)
     size_t i;
 
     for (i = 0; i < count; ++i)
-        free(files[i].path);
-    free(files);
+        fossil_io_cstring_free(files[i].path);
+    fossil_sys_memory_free(files);
 }
 
 static size_t dequeue_parse_size(const char *text)
@@ -74,7 +74,7 @@ static int dequeue_collect(const fossil_io_filesys_obj_t *obj, void *user_data)
     if (obj->type == FOSSIL_FILESYS_TYPE_FILE && obj->size >= scan->minimum) {
         if (scan->count == scan->capacity) {
             size_t new_capacity = scan->capacity ? scan->capacity * 2 : 128;
-            dequeue_file *grown = (dequeue_file *)realloc(scan->files,
+            dequeue_file *grown = (dequeue_file *)fossil_sys_memory_realloc(scan->files,
                                                           new_capacity * sizeof(*grown));
             if (!grown)
                 return -1;
@@ -82,7 +82,7 @@ static int dequeue_collect(const fossil_io_filesys_obj_t *obj, void *user_data)
             scan->capacity = new_capacity;
         }
 
-        scan->files[scan->count].path = strdup(obj->path);
+        scan->files[scan->count].path = fossil_io_cstring_dup(obj->path);
         if (!scan->files[scan->count].path)
             return -1;
         scan->files[scan->count].size = obj->size;
@@ -151,10 +151,15 @@ int fossil_command_dedupe(int help, int hash, int delete_files,
         for (j = i + 1; j < scan.count; ++j) {
             int duplicate;
 
+            /* A prior delete/link action may have removed this scanned entry. */
+            if (fossil_io_filesys_exists(scan.files[i].path) != 1 ||
+                fossil_io_filesys_exists(scan.files[j].path) != 1)
+                continue;
+
             if (scan.files[i].size != scan.files[j].size)
                 continue;
 
-            if (hash) {
+            if (scan.use_hash) {
                 duplicate = scan.files[i].hash_valid && scan.files[j].hash_valid &&
                             memcmp(scan.files[i].hash, scan.files[j].hash,
                                    sizeof(scan.files[i].hash)) == 0;
@@ -165,8 +170,8 @@ int fossil_command_dedupe(int help, int hash, int delete_files,
             if (!duplicate)
                 continue;
 
-                 fossil_io_printf("{cyan}Duplicate:{reset} '%s' and '%s'\n",
-                         scan.files[i].path, scan.files[j].path);
+            fossil_io_printf("{cyan}Duplicate:{reset} '%s' and '%s'\n",
+                             scan.files[i].path, scan.files[j].path);
 
             if (delete_files) {
                 if (!interactive || dequeue_confirm("Delete", scan.files[j].path)) {

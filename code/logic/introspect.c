@@ -19,16 +19,6 @@
 #include <ctype.h>
 #include <time.h>
 
-#ifndef _WIN32
-#include <dirent.h>
-#endif
-
-#ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
-
 /**
  * @brief Print usage information for the introspect command.
  */
@@ -45,18 +35,6 @@ static void fossil_introspect_help(void)
     fossil_io_printf("  {cyan}-y, --type{reset}       Identify the object type\n");
     fossil_io_printf("  {cyan}-f, --find TEXT{reset}  Search for matching content\n");
     fossil_io_printf("  {cyan}-m, --meta{reset}       Show metadata\n");
-}
-
-static int fossil_introspect_is_directory(const char *path)
-{
-    struct stat st;
-    return stat(path, &st) == 0 && (st.st_mode & S_IFDIR) != 0;
-}
-
-static int fossil_introspect_is_regular(const char *path)
-{
-    struct stat st;
-    return stat(path, &st) == 0 && (st.st_mode & S_IFREG) != 0;
 }
 
 static void fossil_introspect_print_time(time_t value)
@@ -82,23 +60,23 @@ static void fossil_introspect_print_time(time_t value)
 
 static void fossil_introspect_type(const char *path)
 {
-    struct stat st;
-    if (stat(path, &st) != 0) {
+    fossil_io_filesys_obj_t obj;
+    if (fossil_io_filesys_stat(path, &obj) != 0) {
         fossil_io_printf("{yellow}type:{reset} unknown\n");
         return;
     }
 
-    if (st.st_mode & S_IFDIR)
+    if (obj.type == FOSSIL_FILESYS_TYPE_DIR)
         fossil_io_printf("{yellow}type:{reset} directory\n");
-    else if (st.st_mode & S_IFREG) {
-        FILE *fp = fopen(path, "rb");
+    else if (obj.type == FOSSIL_FILESYS_TYPE_FILE) {
+        fossil_io_filesys_file_t file;
         unsigned char buffer[256];
-        size_t n;
+        size_t n = 0;
         int binary = 0;
 
-        if (fp) {
-            n = fread(buffer, 1, sizeof(buffer), fp);
-            fclose(fp);
+        if (fossil_io_filesys_file_open(&file, path, "rb") == 0) {
+            n = fossil_io_filesys_file_read(&file, buffer, 1, sizeof(buffer));
+            fossil_io_filesys_file_close(&file);
             for (size_t i = 0; i < n; ++i) {
                 if (buffer[i] == 0 || (buffer[i] < 32 && !isspace(buffer[i]))) {
                     binary = 1;
@@ -114,116 +92,122 @@ static void fossil_introspect_type(const char *path)
 
 static void fossil_introspect_meta(const char *path)
 {
-    struct stat st;
-    if (stat(path, &st) != 0) {
+    fossil_io_filesys_obj_t obj;
+    if (fossil_io_filesys_stat(path, &obj) != 0) {
         fossil_io_printf("{yellow}metadata:{reset} unavailable\n");
         return;
     }
 
     fossil_io_printf("{bold}{yellow}metadata:{reset}\n");
-    fossil_io_printf("  {cyan}mode:{reset} %o\n", (unsigned int)(st.st_mode & 0777));
-    fossil_io_printf("  {cyan}links:{reset} %llu\n", (unsigned long long)st.st_nlink);
+    fossil_io_printf("  {cyan}mode:{reset} %o\n", (unsigned int)obj.mode);
+    fossil_io_printf("  {cyan}size:{reset} %llu bytes\n", (unsigned long long)obj.size);
     fossil_io_printf("  {cyan}modified:{reset} ");
-    fossil_introspect_print_time(st.st_mtime);
+    fossil_introspect_print_time(obj.modified_at);
     fossil_io_putchar('\n');
+}
+
+static int fossil_introspect_print_entry(const fossil_io_filesys_obj_t *entry, void *user_data)
+{
+    (void)user_data;
+    fossil_io_printf("{blue}%s{reset}\n", entry->path);
+    return 0;
 }
 
 static void fossil_introspect_list_directory(const char *path)
 {
-#ifdef _WIN32
-    char pattern[4096];
-    WIN32_FIND_DATAA data;
-    HANDLE handle;
-
-    fossil_io_snprintf(pattern, sizeof(pattern), "%s\\*", path);
-    handle = FindFirstFileA(pattern, &data);
-    if (handle == INVALID_HANDLE_VALUE) {
+    if (fossil_io_filesys_dir_walk(path, fossil_introspect_print_entry, NULL) != 0)
         fossil_io_printf("{red}unable to read directory:{reset} %s\n", path);
-        return;
-    }
-
-    do {
-        if (strcmp(data.cFileName, ".") != 0 && strcmp(data.cFileName, "..") != 0)
-            fossil_io_printf("{blue}%s{reset}\n", data.cFileName);
-    } while (FindNextFileA(handle, &data));
-    FindClose(handle);
-#else
-    DIR *dir = opendir(path);
-    struct dirent *entry;
-
-    if (!dir) {
-        fossil_io_printf("{red}unable to read directory:{reset} %s\n", path);
-        return;
-    }
-    while ((entry = readdir(dir)) != NULL) {
-        if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0)
-            fossil_io_printf("{blue}%s{reset}\n", entry->d_name);
-    }
-    closedir(dir);
-#endif
 }
 
 static void fossil_introspect_region(const char *path, int tail)
 {
-    FILE *fp = fopen(path, "rb");
-    char line[4096];
-    long position;
+    fossil_io_filesys_file_t file;
+    unsigned char buffer[4096];
+    size_t n;
+    size_t lines = 0;
 
-    if (!fp) {
+    if (fossil_io_filesys_file_open(&file, path, "rb") != 0) {
         fossil_io_printf("{red}unable to open file:{reset} %s\n", path);
         return;
     }
 
-    if (!tail) {
-        for (int i = 0; i < 20 && fgets(line, sizeof(line), fp) != NULL; ++i)
-            fossil_io_printf("%s", line);
-    } else {
-        fseek(fp, 0, SEEK_END);
-        position = ftell(fp);
-        position = position > 4096 ? position - 4096 : 0;
-        fseek(fp, position, SEEK_SET);
-        if (position > 0) {
-            while (fgetc(fp) != '\n' && !feof(fp)) {}
+    if (tail) {
+        int64_t end = fossil_io_filesys_file_tell(&file);
+        if (fossil_io_filesys_file_seek(&file, 0, SEEK_END) == 0)
+            end = fossil_io_filesys_file_tell(&file);
+        if (end > 4096) {
+            fossil_io_filesys_file_seek(&file, end - 4096, SEEK_SET);
+            do {
+                n = fossil_io_filesys_file_read(&file, buffer, 1, 1);
+            } while (n && buffer[0] != '\n');
         }
-        while (fgets(line, sizeof(line), fp) != NULL)
-            fossil_io_printf("%s", line);
     }
-    fclose(fp);
+
+    while ((n = fossil_io_filesys_file_read(&file, buffer, 1, sizeof(buffer))) != 0) {
+        for (size_t i = 0; i < n; ++i) {
+            fossil_io_putchar(buffer[i]);
+            if (buffer[i] == '\n' && ++lines >= 20 && !tail) {
+                fossil_io_filesys_file_close(&file);
+                return;
+            }
+        }
+    }
+    fossil_io_filesys_file_close(&file);
 }
 
 static void fossil_introspect_find(const char *path, const char *needle)
 {
-    FILE *fp = fopen(path, "rb");
+    fossil_io_filesys_file_t file;
     char line[4096];
+    size_t used = 0;
+    size_t n;
+    unsigned char buffer[4096];
     unsigned long line_number = 1;
 
-    if (!fp) {
+    if (fossil_io_filesys_file_open(&file, path, "rb") != 0) {
         fossil_io_printf("{red}unable to open file:{reset} %s\n", path);
         return;
     }
 
-    while (fgets(line, sizeof(line), fp) != NULL) {
-        if (strstr(line, needle) != NULL)
-            fossil_io_printf("{magenta}%lu:{reset}%s", line_number, line);
-        ++line_number;
+    while ((n = fossil_io_filesys_file_read(&file, buffer, 1, sizeof(buffer))) != 0) {
+        for (size_t i = 0; i < n; ++i) {
+            if (used == sizeof(line) - 1 || buffer[i] == '\n') {
+                line[used] = '\0';
+                if (fossil_io_cstring_contains(line, needle))
+                    fossil_io_printf("{magenta}%lu:{reset}%s", line_number, line);
+                if (used == 0 || line[used - 1] != '\n')
+                    fossil_io_putchar('\n');
+                ++line_number;
+                used = 0;
+            }
+            if (buffer[i] != '\n' && used < sizeof(line) - 1)
+                line[used++] = (char)buffer[i];
+            else if (buffer[i] == '\n' && used < sizeof(line) - 1)
+                line[used++] = '\n';
+        }
     }
-    fclose(fp);
+    if (used) {
+        line[used] = '\0';
+        if (fossil_io_cstring_contains(line, needle))
+            fossil_io_printf("{magenta}%lu:{reset}%s\n", line_number, line);
+    }
+    fossil_io_filesys_file_close(&file);
 }
 
 static void fossil_introspect_counts(const char *path)
 {
-    FILE *fp = fopen(path, "rb");
+    fossil_io_filesys_file_t file;
     unsigned char buffer[4096];
     unsigned long long lines = 0, words = 0, bytes = 0;
     int in_word = 0;
     size_t n;
 
-    if (!fp) {
+    if (fossil_io_filesys_file_open(&file, path, "rb") != 0) {
         fossil_io_printf("{red}unable to open file:{reset} %s\n", path);
         return;
     }
 
-    while ((n = fread(buffer, 1, sizeof(buffer), fp)) != 0) {
+    while ((n = fossil_io_filesys_file_read(&file, buffer, 1, sizeof(buffer))) != 0) {
         bytes += (unsigned long long)n;
         for (size_t i = 0; i < n; ++i) {
             unsigned char c = buffer[i];
@@ -235,7 +219,7 @@ static void fossil_introspect_counts(const char *path)
             }
         }
     }
-    fclose(fp);
+    fossil_io_filesys_file_close(&file);
 
     fossil_io_printf("{cyan}lines:{reset} %llu\n", lines);
     fossil_io_printf("{cyan}words:{reset} %llu\n", words);
@@ -250,7 +234,7 @@ int fossil_command_introspect(int help, int head, int tail,
                               int meta)
 {
     const char *path;
-    struct stat st;
+    fossil_io_filesys_obj_t obj;
 
     if (help) {
         fossil_introspect_help();
@@ -264,7 +248,7 @@ int fossil_command_introspect(int help, int head, int tail,
         return 1;
     }
 
-    if (stat(path, &st) != 0) {
+    if (fossil_io_filesys_stat(path, &obj) != 0) {
         fossil_io_printf("{red,bold}Error:{reset} cannot inspect '{cyan}%s{reset}'\n", path);
         return 1;
     }
@@ -272,22 +256,22 @@ int fossil_command_introspect(int help, int head, int tail,
     fossil_io_printf("{bold}path:{reset} {cyan}%s{reset}\n", path);
 
     if (size)
-        fossil_io_printf("{cyan}size:{reset} %llu bytes\n", (unsigned long long)st.st_size);
+        fossil_io_printf("{cyan}size:{reset} %llu bytes\n", (unsigned long long)obj.size);
     if (time) {
         fossil_io_printf("{cyan}created/changed:{reset} ");
-        fossil_introspect_print_time(st.st_ctime);
+        fossil_introspect_print_time(obj.created_at);
         fossil_io_printf("\n{cyan}modified:{reset} ");
-        fossil_introspect_print_time(st.st_mtime);
+        fossil_introspect_print_time(obj.modified_at);
         fossil_io_printf("\n{cyan}accessed:{reset} ");
-        fossil_introspect_print_time(st.st_atime);
+        fossil_introspect_print_time(obj.accessed_at);
         fossil_io_putchar('\n');
     }
     if (type) fossil_introspect_type(path);
     if (meta) fossil_introspect_meta(path);
 
-    if (fossil_introspect_is_directory(path)) {
+    if (obj.type == FOSSIL_FILESYS_TYPE_DIR) {
         fossil_introspect_list_directory(path);
-    } else if (fossil_introspect_is_regular(path)) {
+    } else if (obj.type == FOSSIL_FILESYS_TYPE_FILE) {
         if (count) fossil_introspect_counts(path);
         if (find && find[0] != '\0') fossil_introspect_find(path, find);
         if (head)
@@ -296,13 +280,5 @@ int fossil_command_introspect(int help, int head, int tail,
             fossil_introspect_region(path, 1);
     }
 
-    (void)head;
-    (void)tail;
-    (void)count;
-    (void)size;
-    (void)time;
-    (void)type;
-    (void)find;
-    (void)meta;
     return 0;
 }

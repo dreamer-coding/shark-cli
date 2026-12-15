@@ -14,18 +14,9 @@
 #include "fossil/code/search.h"
 
 #include <ctype.h>
-#include <dirent.h>
-#include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-
-#ifndef _WIN32
-#include <unistd.h>
-#else
-#include <direct.h>
-#endif
 
 static void fossil_search_usage(void)
 {
@@ -138,105 +129,88 @@ static int fossil_search_type_match(const char *type, int is_directory)
     if (!type || !*type)
         return 1;
     if (is_directory)
-        return strcmp(type, "d") == 0 || strcmp(type, "dir") == 0 ||
-               strcmp(type, "directory") == 0;
-    return strcmp(type, "f") == 0 || strcmp(type, "file") == 0 ||
-           strcmp(type, "regular") == 0;
+        return fossil_io_cstring_iequals(type, "d") ||
+               fossil_io_cstring_iequals(type, "dir") ||
+               fossil_io_cstring_iequals(type, "directory");
+    return fossil_io_cstring_iequals(type, "f") ||
+           fossil_io_cstring_iequals(type, "file") ||
+           fossil_io_cstring_iequals(type, "regular");
 }
 
 static int fossil_search_content_match(const char *path,
                                        const char *needle,
                                        int ignore_case)
 {
-    FILE *file;
-    char *data;
-    char *text;
-    char *found;
-    long length;
+    fossil_io_filesys_file_t file;
+    char *buffer;
+    char *lower_needle = NULL;
+    size_t needle_length;
+    size_t carry = 0;
+    size_t i;
+    int matched = 0;
 
-    if (!needle)
+    if (!needle || !*needle)
         return 1;
-    file = fopen(path, "rb");
-    if (!file)
+    needle_length = fossil_io_cstring_length(needle);
+    if (needle_length > SIZE_MAX - 4097)
         return 0;
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
+    buffer = (char *)fossil_sys_memory_alloc(4096 + needle_length);
+    if (!buffer)
         return 0;
-    }
-    length = ftell(file);
-    if (length < 0) {
-        fclose(file);
-        return 0;
-    }
-    rewind(file);
-    data = (char *)malloc((size_t)length + 1);
-    if (!data) {
-        fclose(file);
-        return 0;
-    }
-    if (length && fread(data, 1, (size_t)length, file) != (size_t)length) {
-        free(data);
-        fclose(file);
-        return 0;
-    }
-    fclose(file);
-    data[length] = '\0';
-
-    if (!ignore_case)
-        found = strstr(data, needle);
-    else {
-        size_t i;
-        size_t needle_length = strlen(needle);
-        text = (char *)malloc((size_t)length + 1);
-        if (!text) {
-            free(data);
+    if (ignore_case) {
+        lower_needle = (char *)fossil_sys_memory_alloc(needle_length);
+        if (!lower_needle) {
+            fossil_sys_memory_free(buffer);
             return 0;
         }
-        for (i = 0; i < (size_t)length; ++i)
-            text[i] = (char)fossil_search_tolower(data[i]);
-        text[length] = '\0';
-        if (needle_length) {
-            char *lower = (char *)malloc(needle_length + 1);
-            if (!lower) {
-                free(text);
-                free(data);
-                return 0;
-            }
-            for (i = 0; i < needle_length; ++i)
-                lower[i] = (char)fossil_search_tolower(needle[i]);
-            lower[needle_length] = '\0';
-            found = strstr(text, lower);
-            free(lower);
-        } else
-            found = text;
-        free(text);
+        for (i = 0; i < needle_length; ++i)
+            lower_needle[i] = (char)fossil_search_tolower(needle[i]);
     }
-    free(data);
-    return found != NULL;
-}
 
-#ifndef FOSSIL_FILESYS_PATHSEP
-#ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
-#endif
+    memset(&file, 0, sizeof(file));
+    if (fossil_io_filesys_file_open(&file, path, "rb") != 0) {
+        fossil_sys_memory_free(lower_needle);
+        fossil_sys_memory_free(buffer);
+        return 0;
+    }
+    for (;;) {
+        size_t bytes = fossil_io_filesys_file_read(&file, buffer + carry, 1,
+                                                    4096);
+        size_t total = carry + bytes;
+        size_t pos;
 
-static char *fossil_search_join(const char *directory, const char *name)
-{
-    size_t dl = strlen(directory);
-    size_t nl = strlen(name);
-    int slash = dl > 0 && directory[dl - 1] != '/' &&
-                directory[dl - 1] != '\\';
-    char *path = (char *)malloc(dl + (slash ? 1 : 0) + nl + 1);
-    if (!path)
-        return NULL;
-    memcpy(path, directory, dl);
-    if (slash)
-        path[dl++] = FOSSIL_FILESYS_PATHSEP;
-    memcpy(path + dl, name, nl + 1);
-    return path;
+        if (ignore_case) {
+            for (i = carry; i < total; ++i)
+                buffer[i] = (char)fossil_search_tolower(buffer[i]);
+        }
+        for (pos = 0; pos + needle_length <= total; ++pos) {
+            size_t j;
+            for (j = 0; j < needle_length; ++j) {
+                char candidate = ignore_case
+                    ? buffer[pos + j]
+                    : buffer[pos + j];
+                char wanted = ignore_case ? lower_needle[j] : needle[j];
+                if (!ignore_case)
+                    candidate = buffer[pos + j];
+                if (candidate != wanted)
+                    break;
+            }
+            if (j == needle_length) {
+                matched = 1;
+                break;
+            }
+        }
+        if (matched || bytes < 4096)
+            break;
+        carry = needle_length > 1 ? needle_length - 1 : 0;
+        if (carry > total)
+            carry = total;
+        memmove(buffer, buffer + total - carry, carry);
+    }
+    fossil_io_filesys_file_close(&file);
+    fossil_sys_memory_free(lower_needle);
+    fossil_sys_memory_free(buffer);
+    return matched;
 }
 
 static void fossil_search_directory(const char *directory,
@@ -249,51 +223,68 @@ static void fossil_search_directory(const char *directory,
                                     int max_depth,
                                     int depth)
 {
-    DIR *dir;
-    struct dirent *entry;
+    fossil_io_filesys_obj_t *entries;
+    size_t capacity = 64;
+    size_t count = 0;
+    size_t i;
 
     if (max_depth > 0 && depth > max_depth)
         return;
-    dir = opendir(directory);
-    if (!dir)
+    entries = (fossil_io_filesys_obj_t *)fossil_sys_memory_alloc(capacity * sizeof(*entries));
+    if (!entries)
         return;
-
-    while ((entry = readdir(dir)) != NULL) {
-        struct stat st;
-        char *path;
-
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-            continue;
-        path = fossil_search_join(directory, entry->d_name);
-        if (!path)
-            continue;
-        if (stat(path, &st) != 0) {
-            free(path);
-            continue;
+    for (;;) {
+        int32_t result;
+        count = 0;
+        result = fossil_io_filesys_dir_list(directory, entries, capacity, &count);
+        if (result != 0)
+            break;
+        if (count < capacity)
+            break;
+        if (capacity > SIZE_MAX / (2 * sizeof(*entries)))
+            break;
+        capacity *= 2;
+        {
+            fossil_io_filesys_obj_t *larger =
+                (fossil_io_filesys_obj_t *)fossil_sys_memory_realloc(entries,
+                                                   capacity * sizeof(*entries));
+            if (!larger)
+                break;
+            entries = larger;
         }
+    }
 
-        if (S_ISDIR(st.st_mode)) {
+    for (i = 0; i < count; ++i) {
+        fossil_io_filesys_obj_t *entry = &entries[i];
+        char entry_name[FOSSIL_FILESYS_MAX_PATH];
+        int is_directory = entry->type == FOSSIL_FILESYS_TYPE_DIR;
+        int is_file = entry->type == FOSSIL_FILESYS_TYPE_FILE;
+
+        if (!entry->path[0] ||
+            fossil_io_filesys_basename(entry->path, entry_name,
+                                       sizeof(entry_name)) != 0)
+            continue;
+
+        if (is_directory) {
             if (fossil_search_type_match(type, 1) &&
-                (!name || fossil_search_name_match(entry->d_name, name, ignore_case)) &&
+                (!name || fossil_search_name_match(entry_name, name, ignore_case)) &&
                 !content && fossil_search_size_match(size,
-                                                     (unsigned long long)st.st_size)) {
-                puts(path);
+                                                     (unsigned long long)entry->size)) {
+                puts(entry->path);
             }
             if (recursive && (max_depth <= 0 || depth < max_depth))
-                fossil_search_directory(path, recursive, name, content, ignore_case,
-                                        type, size, max_depth, depth + 1);
-        } else if (S_ISREG(st.st_mode)) {
-            if (fossil_search_type_match(type, 0) &&
-                (!name || fossil_search_name_match(entry->d_name, name, ignore_case)) &&
-                fossil_search_size_match(size,
-                                         (unsigned long long)st.st_size) &&
-                fossil_search_content_match(path, content, ignore_case)) {
-                puts(path);
-            }
+                fossil_search_directory(entry->path, recursive, name, content,
+                                        ignore_case, type, size, max_depth,
+                                        depth + 1);
+        } else if (is_file && fossil_search_type_match(type, 0) &&
+                   (!name || fossil_search_name_match(entry_name, name, ignore_case)) &&
+                   fossil_search_size_match(size,
+                                            (unsigned long long)entry->size) &&
+                   fossil_search_content_match(entry->path, content, ignore_case)) {
+            puts(entry->path);
         }
-        free(path);
     }
-    closedir(dir);
+    fossil_sys_memory_free(entries);
 }
 
 /**

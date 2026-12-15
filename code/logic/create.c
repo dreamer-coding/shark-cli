@@ -19,30 +19,7 @@
  *        -T / --type selects the object type; -m / --mode specifies its permissions or mode.
  */
 #include <errno.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-
-#ifndef FOSSIL_FILESYS_PATHSEP
-#ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
-#endif
-
-#ifdef _WIN32
-#include <direct.h>
-#include <io.h>
-#include <sys/stat.h>
-#define fossil_mkdir(path) _mkdir(path)
-#define fossil_chmod(path, value) _chmod((path), (value))
-#else
-#include <sys/stat.h>
-#include <unistd.h>
-#define fossil_mkdir(path) mkdir((path), 0777)
-#define fossil_chmod(path, value) chmod((path), (value))
-#endif
 
 static void fossil_print_create_help(void)
 {
@@ -53,66 +30,20 @@ static void fossil_print_create_help(void)
     fossil_io_puts("  -m, --mode MODE  Permissions (for example, 755 or 0755)");
 }
 
-static unsigned int fossil_parse_mode(const char *text)
+static int fossil_parse_mode(const char *text, unsigned int *mode)
 {
     char *end = NULL;
     unsigned long value;
 
-    if (text == NULL || *text == '\0')
-        return 0;
+    if (text == NULL || *text == '\0' || mode == NULL)
+        return -1;
 
     errno = 0;
     value = strtoul(text, &end, 8);
     if (errno != 0 || end == text || *end != '\0' || value > 07777UL)
-        return 0;
-
-    return (unsigned int)value;
-}
-
-static int fossil_is_path_separator(char character)
-{
-    return character == FOSSIL_FILESYS_PATHSEP ||
-           character == '/' || character == '\\';
-}
-
-static int fossil_create_parent_directories(const char *path)
-{
-    char *copy;
-    char *p;
-    size_t length;
-
-    if (path == NULL || *path == '\0')
         return -1;
 
-    length = strlen(path);
-    copy = (char *)malloc(length + 1);
-    if (copy == NULL)
-        return -1;
-
-    memcpy(copy, path, length + 1);
-
-    for (p = copy + 1; *p != '\0'; ++p) {
-        if (fossil_is_path_separator(*p)) {
-            char saved = *p;
-            *p = '\0';
-            if (copy[0] != '\0') {
-#ifdef _WIN32
-                if (!(copy[1] == ':' && copy[2] == '\0')) {
-#endif
-                    if (fossil_mkdir(copy) != 0 && errno != EEXIST) {
-                        *p = saved;
-                        free(copy);
-                        return -1;
-                    }
-#ifdef _WIN32
-                }
-#endif
-            }
-            *p = saved;
-        }
-    }
-
-    free(copy);
+    *mode = (unsigned int)value;
     return 0;
 }
 
@@ -120,11 +51,9 @@ int fossil_command_create(int help, int parents,
                           const char *type, const char *mode)
 {
     const char *path = type;
-    const char *permissions_text = mode;
     int is_directory = 0;
-    unsigned int permissions;
-
-    (void)parents;
+    unsigned int permissions = 0;
+    int has_permissions = fossil_parse_mode(mode, &permissions) == 0;
 
     if (help) {
         fossil_print_create_help();
@@ -132,14 +61,16 @@ int fossil_command_create(int help, int parents,
     }
 
     if (type != NULL &&
-        (strcmp(type, "dir") == 0 || strcmp(type, "directory") == 0)) {
+        (fossil_io_cstring_equals(type, "dir") ||
+         fossil_io_cstring_equals(type, "directory"))) {
         is_directory = 1;
     } else if (type != NULL &&
-               (strcmp(type, "file") == 0 || strcmp(type, "regular") == 0)) {
+               (fossil_io_cstring_equals(type, "file") ||
+                fossil_io_cstring_equals(type, "regular"))) {
         is_directory = 0;
     }
 
-    if (mode != NULL && *mode != '\0' && fossil_parse_mode(mode) == 0)
+    if (mode != NULL && *mode != '\0' && !has_permissions)
         path = mode;
 
     if (path == NULL || *path == '\0') {
@@ -147,41 +78,42 @@ int fossil_command_create(int help, int parents,
         return -1;
     }
 
-    if (parents && fossil_create_parent_directories(path) != 0) {
-        fossil_io_printf("{red}fossil create: cannot create parent directories: %s{reset}\n",
-                         strerror(errno));
-        return -1;
-    }
-
     if (is_directory) {
-        if (fossil_mkdir(path) != 0 && errno != EEXIST) {
-            fossil_io_printf("{red}fossil create: cannot create directory '%s': %s{reset}\n",
-                             path, strerror(errno));
+        int exists = fossil_io_filesys_dir_exists(path);
+        if (exists != 1 && fossil_io_filesys_dir_create(path, parents) != 0) {
+            fossil_io_printf("{red}fossil create: cannot create directory '%s'{reset}\n",
+                             path);
             return -1;
         }
     } else {
-        FILE *file;
-#ifdef _WIN32
-        fopen_s(&file, path, "ab");
-#else
-        file = fopen(path, "ab");
-#endif
-        if (file == NULL) {
-            fossil_io_printf("{red}fossil create: cannot create file '%s': %s{reset}\n",
-                             path, strerror(errno));
+        fossil_io_filesys_file_t file;
+        if (fossil_io_filesys_file_open(&file, path, "ab") != 0) {
+            fossil_io_printf("{red}fossil create: cannot create file '%s'{reset}\n",
+                             path);
             return -1;
         }
-        fclose(file);
+        if (fossil_io_filesys_file_close(&file) != 0) {
+            fossil_io_printf("{red}fossil create: cannot close file '%s'{reset}\n",
+                             path);
+            return -1;
+        }
     }
 
-    permissions = fossil_parse_mode(permissions_text);
-    if (permissions != 0) {
-#ifdef _WIN32
-        (void)fossil_chmod(path,
-                           (permissions & 0200U) ? _S_IWRITE : _S_IREAD);
-#else
-        (void)fossil_chmod(path, permissions);
-#endif
+    if (has_permissions) {
+        fossil_io_filesys_perms_t perms;
+        int result;
+
+        perms.read = (permissions & 0444U) != 0;
+        perms.write = (permissions & 0222U) != 0;
+        perms.execute = (permissions & 0111U) != 0;
+        result = is_directory
+                     ? fossil_io_filesys_dir_set_perms(path, perms)
+                     : fossil_io_filesys_file_set_perms(path, perms);
+        if (result != 0) {
+            fossil_io_printf("{red}fossil create: cannot set permissions on '%s'{reset}\n",
+                             path);
+            return -1;
+        }
     }
 
     return 0;

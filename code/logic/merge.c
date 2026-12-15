@@ -13,15 +13,10 @@
  */
 #include "fossil/code/merge.h"
 
-#include <strings.h>
-
 static int fossil_merge_streq_ci(const char *left, const char *right)
 {
-#ifdef _WIN32
-    return left != NULL && right != NULL && _stricmp(left, right) == 0;
-#else
-    return left != NULL && right != NULL && strcasecmp(left, right) == 0;
-#endif
+    return left != NULL && right != NULL &&
+           fossil_io_cstring_iequals(left, right);
 }
 
 /**

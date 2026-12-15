@@ -105,25 +105,25 @@ static double delete_parse_seconds(const char *text)
 static int delete_passes_filters(const char *path, const char *older_than,
                                  const char *larger_than, int empty)
 {
-    struct stat st;
-    if (stat(path, &st) != 0)
+    fossil_io_filesys_obj_t obj;
+    if (fossil_io_filesys_stat(path, &obj) != 0)
         return 0;
 
     if (older_than) {
         double seconds = delete_parse_seconds(older_than);
-        if (seconds >= 0.0 && difftime(time(NULL), st.st_mtime) < seconds)
+        if (seconds >= 0.0 && difftime(time(NULL), obj.modified_at) < seconds)
             return 0;
     }
     if (larger_than) {
         double bytes = delete_parse_number(larger_than);
-        if (bytes >= 0.0 && (double)st.st_size <= bytes)
+        if (bytes >= 0.0 && (double)obj.size <= bytes)
             return 0;
     }
     if (empty) {
-        if (S_ISDIR(st.st_mode)) {
+        if (obj.type == FOSSIL_FILESYS_TYPE_DIR) {
             if (!delete_dir_is_empty(path))
                 return 0;
-        } else if (st.st_size != 0) {
+        } else if (obj.size != 0) {
             return 0;
         }
     }
@@ -132,37 +132,9 @@ static int delete_passes_filters(const char *path, const char *older_than,
 
 static int delete_dir_is_empty(const char *path)
 {
-#ifdef _WIN32
-    char pattern[MAX_PATH];
-    WIN32_FIND_DATAA fd;
-    HANDLE h;
-    if (snprintf(pattern, sizeof(pattern), "%s\\*", path) >= (int)sizeof(pattern))
-        return 0;
-    h = FindFirstFileA(pattern, &fd);
-    if (h == INVALID_HANDLE_VALUE)
-        return 1;
-    do {
-        if (strcmp(fd.cFileName, ".") && strcmp(fd.cFileName, "..")) {
-            FindClose(h);
-            return 0;
-        }
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
-    return 1;
-#else
-    DIR *dir = opendir(path);
-    struct dirent *entry;
-    if (!dir)
-        return 0;
-    while ((entry = readdir(dir)) != NULL) {
-        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..")) {
-            closedir(dir);
-            return 0;
-        }
-    }
-    closedir(dir);
-    return 1;
-#endif
+    fossil_io_filesys_obj_t entry;
+    size_t count = 0;
+    return fossil_io_filesys_dir_list(path, &entry, 1, &count) == 0 && count == 0;
 }
 
 static int delete_confirm(const char *path, int force, int interactive)
@@ -180,37 +152,43 @@ static int delete_confirm(const char *path, int force, int interactive)
 
 static int delete_shred_file(const char *path)
 {
-    FILE *fp;
-    struct stat st;
+    fossil_io_filesys_file_t file;
+    fossil_io_filesys_obj_t obj;
     unsigned char buffer[4096];
+    size_t remaining;
     size_t i;
-    if (stat(path, &st) != 0)
+    if (fossil_io_filesys_stat(path, &obj) != 0 ||
+        fossil_io_filesys_file_open(&file, path, "r+b") != 0)
         return -1;
-    fp = fopen(path, "r+b");
-    if (!fp)
-        return -1;
-    memset(buffer, 0x00, sizeof(buffer));
-    if (st.st_size > 0) {
-        size_t remaining = (size_t)((st.st_size < 0) ? 0 : st.st_size);
-        while (remaining) {
-            size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
-            if (fwrite(buffer, 1, count, fp) != count) {
-                fclose(fp);
-                return -1;
-            }
-            remaining -= count;
+    remaining = obj.size;
+    for (i = 0; i < sizeof(buffer); ++i)
+        buffer[i] = 0;
+    while (remaining) {
+        size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        if (fossil_io_filesys_file_write(&file, buffer, 1, count) != count) {
+            fossil_io_filesys_file_close(&file);
+            return -1;
         }
+        remaining -= count;
     }
     for (i = 0; i < sizeof(buffer); ++i)
         buffer[i] = (unsigned char)i;
-    fflush(fp);
-#ifdef _WIN32
-    _commit(_fileno(fp));
-#else
-    fsync(fileno(fp));
-#endif
-    fclose(fp);
-    return 0;
+    if (fossil_io_filesys_file_seek(&file, 0, SEEK_SET) != 0)
+        return fossil_io_filesys_file_close(&file) == 0 ? -1 : -1;
+    remaining = obj.size;
+    while (remaining) {
+        size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        if (fossil_io_filesys_file_write(&file, buffer, 1, count) != count) {
+            fossil_io_filesys_file_close(&file);
+            return -1;
+        }
+        remaining -= count;
+    }
+    if (fossil_io_filesys_file_flush(&file) != 0) {
+        fossil_io_filesys_file_close(&file);
+        return -1;
+    }
+    return fossil_io_filesys_file_close(&file);
 }
 
 static int delete_trash_path(const char *path)
@@ -231,48 +209,39 @@ static int delete_trash_path(const char *path)
 #else
     const char *home = getenv("HOME");
     char dir[4096], destination[8192];
-    const char *name;
-    FILE *info;
+    char name[FOSSIL_FILESYS_MAX_PATH];
+    fossil_io_filesys_file_t info;
     if (!home)
         return -1;
-    name = strrchr(path, '/');
-    name = name ? name + 1 : path;
+    if (fossil_io_filesys_basename(path, name, sizeof(name)) != 0)
+        return -1;
     if (snprintf(dir, sizeof(dir), "%s/.local/share/Trash/files", home) >= (int)sizeof(dir))
         return -1;
-#ifdef _WIN32
-#else
-    {
-        char command[8192];
-        if (snprintf(command, sizeof(command), "mkdir -p \"%s\"", dir) >= (int)sizeof(command))
-            return -1;
-        if (system(command) != 0)
-            return -1;
-    }
-#endif
+    if (fossil_io_filesys_dir_create(dir, true) != 0)
+        return -1;
     if (snprintf(destination, sizeof(destination), "%s/%s", dir, name) >= (int)sizeof(destination))
         return -1;
-    if (rename(path, destination) != 0)
+    if (fossil_io_filesys_move(path, destination) != 0)
         return -1;
     if (snprintf(dir, sizeof(dir), "%s/.local/share/Trash/info", home) >= (int)sizeof(dir))
         return -1;
-#ifdef _WIN32
-#else
-    {
-        char command[8192];
-        if (snprintf(command, sizeof(command), "mkdir -p \"%s\"", dir) >= (int)sizeof(command))
-            return -1;
-        system(command);
-    }
-#endif
+    if (fossil_io_filesys_dir_create(dir, true) != 0)
+        return -1;
     if (snprintf(destination, sizeof(destination), "%s/.local/share/Trash/info/%s.trashinfo", home, name) >= (int)sizeof(destination))
         return -1;
-    info = fopen(destination, "w");
-    if (info) {
-        fprintf(info, "[Trash Info]\nDeletionDate=%ld\n", (long)time(NULL));
-        fprintf(info, "Path=%s\n", path);
-        fclose(info);
+    if (fossil_io_filesys_file_open(&info, destination, "w") != 0)
+        return -1;
+    {
+        char record[8192];
+        int length = snprintf(record, sizeof(record), "[Trash Info]\nDeletionDate=%ld\nPath=%s\n",
+                              (long)time(NULL), path);
+        if (length < 0 || length >= (int)sizeof(record) ||
+            fossil_io_filesys_file_write(&info, record, 1, (size_t)length) != (size_t)length) {
+            fossil_io_filesys_file_close(&info);
+            return -1;
+        }
     }
-    return 0;
+    return fossil_io_filesys_file_close(&info);
 #endif
 }
 
@@ -280,13 +249,13 @@ static int delete_path(const char *path, int recursive, int force, int interacti
                        int trash, int wipe, int shred,
                        const char *older_than, const char *larger_than, int empty)
 {
-    struct stat st;
-    if (stat(path, &st) != 0)
-        return errno == ENOENT ? 0 : -1;
+    fossil_io_filesys_obj_t obj;
+    if (fossil_io_filesys_stat(path, &obj) != 0)
+        return fossil_io_filesys_exists(path) == 0 ? 0 : -1;
 
     if (!delete_passes_filters(path, older_than, larger_than, empty))
         return 0;
-    if (S_ISDIR(st.st_mode) && empty && !delete_dir_is_empty(path))
+    if (obj.type == FOSSIL_FILESYS_TYPE_DIR && empty && !delete_dir_is_empty(path))
         return 0;
 
     if (trash) {
@@ -295,28 +264,12 @@ static int delete_path(const char *path, int recursive, int force, int interacti
         return delete_trash_path(path) == 0 ? 0 : -1;
     }
 
-    if (S_ISDIR(st.st_mode)) {
-        DIR *dir;
-        struct dirent *entry;
-        char child[4096];
+    if (obj.type == FOSSIL_FILESYS_TYPE_DIR) {
         if (!recursive)
-            return delete_dir_is_empty(path) ? rmdir(path) : -1;
+            return delete_dir_is_empty(path) ? fossil_io_filesys_remove(path, false) : -1;
         if (!delete_confirm(path, force, interactive))
             return 0;
-        dir = opendir(path);
-        if (!dir)
-            return -1;
-        while ((entry = readdir(dir)) != NULL) {
-            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-                continue;
-            if (snprintf(child, sizeof(child), "%s%c%s", path,
-                         FOSSIL_FILESYS_PATHSEP, entry->d_name) >= (int)sizeof(child))
-                continue;
-            delete_path(child, 1, force, interactive, 0, wipe, shred,
-                        older_than, larger_than, 0);
-        }
-        closedir(dir);
-        return rmdir(path);
+        return fossil_io_filesys_remove(path, true);
     }
 
     if (!delete_confirm(path, force, interactive))
@@ -327,11 +280,7 @@ static int delete_path(const char *path, int recursive, int force, int interacti
     }
     (void)wipe;
     (void)shred;
-#ifdef _WIN32
-    return _unlink(path);
-#else
-    return unlink(path);
-#endif
+    return fossil_io_filesys_remove(path, false);
 }
 
 int fossil_command_delete(int help, int recursive, int force,
@@ -353,10 +302,10 @@ int fossil_command_delete(int help, int recursive, int force,
         int argc = 0;
         wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
         if (wargv) {
-            targets = calloc((size_t)argc, sizeof(*targets));
+            targets = fossil_sys_memory_calloc((size_t)argc, sizeof(*targets));
             for (i = 0; i < argc; ++i) {
                 int len = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);
-                targets[i] = calloc((size_t)len + 1, 1);
+                targets[i] = fossil_sys_memory_calloc((size_t)len + 1, 1);
                 WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, targets[i], len, NULL, NULL);
             }
             target_count = argc;
@@ -365,28 +314,53 @@ int fossil_command_delete(int help, int recursive, int force,
     }
 #else
     {
-        FILE *fp = fopen("/proc/self/cmdline", "rb");
-        if (fp) {
-            char *buffer = NULL;
-            long length;
-            size_t used;
-            fseek(fp, 0, SEEK_END);
-            length = ftell(fp);
-            rewind(fp);
-            if (length > 0) {
-                buffer = calloc((size_t)length + 1, 1);
-                used = fread(buffer, 1, (size_t)length, fp);
-                if (used) {
-                    targets = calloc((size_t)length, sizeof(*targets));
-                    targets[target_count++] = buffer;
-                    for (i = 0; i < (int)used - 1; ++i) {
-                        if (buffer[i] == '\0')
-                            targets[target_count++] = &buffer[i + 1];
+        fossil_io_filesys_file_t cmdline;
+        char chunk[1024];
+        char *buffer = NULL;
+        size_t used = 0;
+        size_t capacity = 0;
+
+        if (fossil_io_filesys_file_open(&cmdline, "/proc/self/cmdline", "rb") == 0) {
+            size_t count;
+            while ((count = fossil_io_filesys_file_read(&cmdline, chunk, 1, sizeof(chunk))) > 0) {
+                if (used + count + 1 > capacity) {
+                    size_t new_capacity = capacity ? capacity : sizeof(chunk);
+                    char *new_buffer;
+                    while (new_capacity < used + count + 1)
+                        new_capacity *= 2;
+                    new_buffer = fossil_sys_memory_realloc(buffer, new_capacity);
+                    if (!new_buffer) {
+                        fossil_sys_memory_free(buffer);
+                        buffer = NULL;
+                        used = 0;
+                        break;
                     }
+                    buffer = new_buffer;
+                    capacity = new_capacity;
                 }
+                memcpy(buffer + used, chunk, count);
+                used += count;
             }
-            fclose(fp);
-            (void)length;
+            fossil_io_filesys_file_close(&cmdline);
+        }
+
+        if (buffer && used) {
+            size_t arg_count = 1;
+            buffer[used] = '\0';
+            for (i = 0; i < (int)used - 1; ++i) {
+                if (buffer[i] == '\0')
+                    ++arg_count;
+            }
+            targets = fossil_sys_memory_calloc(arg_count, sizeof(*targets));
+            if (targets) {
+                targets[target_count++] = buffer;
+                for (i = 0; i < (int)used - 1; ++i) {
+                    if (buffer[i] == '\0')
+                        targets[target_count++] = &buffer[i + 1];
+                }
+            } else {
+                fossil_sys_memory_free(buffer);
+            }
         }
     }
 #endif
@@ -430,14 +404,14 @@ int fossil_command_delete(int help, int recursive, int force,
 #ifdef _WIN32
     if (targets) {
         for (i = 0; i < target_count; ++i)
-            free(targets[i]);
-        free(targets);
+            fossil_sys_memory_free(targets[i]);
+        fossil_sys_memory_free(targets);
     }
 #else
     if (targets) {
         if (target_count > 0)
-            free(targets[0]);
-        free(targets);
+            fossil_sys_memory_free(targets[0]);
+        fossil_sys_memory_free(targets);
     }
 #endif
     return status;

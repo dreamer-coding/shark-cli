@@ -22,8 +22,6 @@ int fossil_command_rename(int help, int force, int interactive,
                           int backup, int dry_run)
 {
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
     static int arg_count;
     static char **arg_values;
@@ -38,18 +36,21 @@ int fossil_command_rename(int help, int force, int interactive,
 #elif defined(__linux__)
     {
         static char buffer[4096];
-        FILE *cmdline = fopen("/proc/self/cmdline", "rb");
-        if (cmdline) {
-            size_t size = fread(buffer, 1, sizeof(buffer) - 1, cmdline);
-            fclose(cmdline);
+        static char *items[64];
+        fossil_io_filesys_file_t cmdline = {0};
+        arg_count = 0;
+        arg_values = NULL;
+
+        if (fossil_io_filesys_file_open(&cmdline, "/proc/self/cmdline", "rb") == 0) {
+            size_t size = fossil_io_filesys_file_read(&cmdline, buffer, 1,
+                                                      sizeof(buffer) - 1);
+            fossil_io_filesys_file_close(&cmdline);
             buffer[size] = '\0';
 
-            static char *items[64];
-            arg_count = 0;
             for (size_t i = 0; i < size && arg_count < 63;) {
                 items[arg_count++] = buffer + i;
                 while (i < size && buffer[i] != '\0') ++i;
-                ++i;
+                if (i < size) ++i;
             }
             arg_values = items;
         }
@@ -73,20 +74,20 @@ int fossil_command_rename(int help, int force, int interactive,
         return 1;
     }
 
-    char *source = NULL;
-    char *destination = NULL;
+    ccstring source = NULL;
+    ccstring destination = NULL;
 
     for (int i = 1; i < arg_count; ++i) {
         const char *a = arg_values[i];
         if (!a || a[0] == '\0') continue;
-        if (strcmp(a, "--") == 0) continue;
-        if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) continue;
-        if (strcmp(a, "-f") == 0 || strcmp(a, "--force") == 0) continue;
-        if (strcmp(a, "-i") == 0 || strcmp(a, "--interactive") == 0) continue;
-        if (strcmp(a, "-b") == 0 || strcmp(a, "--backup") == 0) continue;
-        if (strcmp(a, "-n") == 0 || strcmp(a, "--dry-run") == 0) continue;
+        if (fossil_io_cstring_equals(a, "--")) continue;
+        if (fossil_io_cstring_equals(a, "-h") || fossil_io_cstring_equals(a, "--help")) continue;
+        if (fossil_io_cstring_equals(a, "-f") || fossil_io_cstring_equals(a, "--force")) continue;
+        if (fossil_io_cstring_equals(a, "-i") || fossil_io_cstring_equals(a, "--interactive")) continue;
+        if (fossil_io_cstring_equals(a, "-b") || fossil_io_cstring_equals(a, "--backup")) continue;
+        if (fossil_io_cstring_equals(a, "-n") || fossil_io_cstring_equals(a, "--dry-run")) continue;
 
-        if (strcmp(a, "rename") == 0) continue;
+        if (fossil_io_cstring_equals(a, "rename")) continue;
 
         if (!source) source = arg_values[i];
         else if (!destination) destination = arg_values[i];
@@ -97,13 +98,25 @@ int fossil_command_rename(int help, int force, int interactive,
         return 1;
     }
 
+    if (fossil_io_cstring_equals(source, destination)) {
+        return 0;
+    }
+
     int32_t source_exists = fossil_io_filesys_exists(source);
-    if (source_exists <= 0) {
+    if (source_exists < 0) {
+        fossil_io_printf("{red}rename: could not check source:{reset} %s\n", source);
+        return 1;
+    }
+    if (source_exists == 0) {
         fossil_io_printf("{red}rename: source does not exist:{reset} %s\n", source);
         return 1;
     }
 
     int32_t destination_exists = fossil_io_filesys_exists(destination);
+    if (destination_exists < 0) {
+        fossil_io_printf("{red}rename: could not check destination:{reset} %s\n", destination);
+        return 1;
+    }
     int exists = destination_exists > 0;
 
     if (exists && interactive) {
@@ -118,9 +131,9 @@ int fossil_command_rename(int help, int force, int interactive,
         }
     }
 
-    if (exists && !force && !interactive) {
+    if (exists && !force && !interactive && !backup) {
         fossil_io_printf("{red}rename: destination already exists:{reset} %s\n", destination);
-        fossil_io_puts("Use {cyan}--force{reset} or {cyan}--interactive{reset} to replace it.");
+        fossil_io_puts("Use {cyan}--force{reset}, {cyan}--interactive{reset}, or {cyan}--backup{reset} to replace it.");
         return 1;
     }
 
@@ -130,38 +143,43 @@ int fossil_command_rename(int help, int force, int interactive,
         return 0;
     }
 
+    cstring backup_path = NULL;
     if (exists && backup) {
-        size_t destination_len = strlen(destination);
-        char *backup_path = malloc(destination_len + 2);
+        backup_path = fossil_io_cstring_concat(destination, "~");
         if (!backup_path) {
             fossil_io_puts("{red}rename: out of memory{reset}");
             return 1;
         }
 
-        snprintf(backup_path, destination_len + 2, "%s~", destination);
-
         if (fossil_io_filesys_exists(backup_path) > 0) {
             if (fossil_io_filesys_remove(backup_path, true) != 0) {
                 fossil_io_printf("{red}rename: could not replace existing backup:{reset} %s\n",
                                  backup_path);
-                free(backup_path);
+                fossil_io_cstring_free(backup_path);
                 return 1;
             }
         }
 
         if (fossil_io_filesys_move(destination, backup_path) != 0) {
             fossil_io_printf("{red}rename: could not create backup:{reset} %s\n", destination);
-            free(backup_path);
+            fossil_io_cstring_free(backup_path);
             return 1;
         }
-        free(backup_path);
+    } else if (exists && fossil_io_filesys_remove(destination, true) != 0) {
+        fossil_io_printf("{red}rename: could not replace destination:{reset} %s\n", destination);
+        return 1;
     }
 
     if (fossil_io_filesys_move(source, destination) != 0) {
         fossil_io_printf("{red}rename: could not rename{reset} '%s' to '%s'\n",
                          source, destination);
+        if (backup_path && fossil_io_filesys_move(backup_path, destination) != 0) {
+            fossil_io_printf("{red}rename: could not restore backup:{reset} %s\n", backup_path);
+        }
+        fossil_io_cstring_free(backup_path);
         return 1;
     }
 
+    fossil_io_cstring_free(backup_path);
     return 0;
 }

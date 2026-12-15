@@ -111,22 +111,27 @@ int fossil_command_echo(int help, int no_newline, int escapes,
     int ch;
 
     if (help) {
-        fossil_io_puts("Usage: echo [options]\n"
-              "  -n, --no-newline       Suppress the trailing newline\n"
-              "  -e, --escapes          Interpret escape sequences\n"
-              "  -E, --no-escapes       Do not interpret escape sequences\n"
-              "  -r, --raw              Print input unchanged\n"
-              "  -t, --tabs             Render tabs as spaces\n"
-              "  -h, --help             Show this help message\n");
+        cstring usage = fossil_io_cstring_create(
+            "Usage: echo [options]\n"
+            "  -n, --no-newline       Suppress the trailing newline\n"
+            "  -e, --escapes          Interpret escape sequences\n"
+            "  -E, --no-escapes       Do not interpret escape sequences\n"
+            "  -r, --raw              Print input unchanged\n"
+            "  -t, --tabs             Render tabs as spaces\n"
+            "  -h, --help             Show this help message\n");
+        if (!usage)
+            return 1;
+        fossil_io_puts(usage);
+        fossil_io_cstring_free(usage);
         return 0;
     }
 
     while ((ch = fgetc(stdin)) != EOF) {
         if (size == capacity) {
             size_t next = capacity ? capacity * 2 : 4096;
-            unsigned char *grown = (unsigned char *)realloc(data, next);
+            unsigned char *grown = (unsigned char *)fossil_sys_memory_realloc(data, next);
             if (!grown) {
-                free(data);
+                fossil_sys_memory_free(data);
                 fputs("echo: out of memory\n", stderr);
                 return 1;
             }
@@ -144,7 +149,7 @@ int fossil_command_echo(int help, int no_newline, int escapes,
     if (raw) {
         for (size_t i = 0; i < size; ++i)
             fossil_io_putchar((char)data[i]);
-        free(data);
+        fossil_sys_memory_free(data);
         return 0;
     }
 
@@ -166,6 +171,6 @@ int fossil_command_echo(int help, int no_newline, int escapes,
         }
     }
 
-    free(data);
+    fossil_sys_memory_free(data);
     return 0;
 }

@@ -12,6 +12,7 @@
  * -----------------------------------------------------------------------------
  */
 #include "fossil/code/undo.h"
+#include "fossil/io/cstring.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -36,22 +37,7 @@ static int undo_move_file(const char *source, const char *destination)
 
 static void undo_trim(char *text)
 {
-    char *start;
-    char *end;
-
-    if (!text)
-        return;
-
-    start = text;
-    while (*start && isspace((unsigned char)*start))
-        ++start;
-    if (start != text)
-        memmove(text, start, strlen(start) + 1);
-
-    end = text + strlen(text);
-    while (end > text && isspace((unsigned char)end[-1]))
-        --end;
-    *end = '\0';
+    fossil_io_cstring_trim(text);
 }
 
 static const char *undo_log_path(void)
@@ -63,16 +49,41 @@ static const char *undo_log_path(void)
         "undo.log"
     };
     size_t i;
-    FILE *file;
 
     for (i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
-        file = fopen(candidates[i], "rb");
-        if (file) {
-            fclose(file);
+        if (fossil_io_filesys_exists(candidates[i]) == 1)
             return candidates[i];
-        }
     }
     return candidates[0];
+}
+
+static int undo_read_line(fossil_io_filesys_file_t *file, char *line,
+                          size_t capacity)
+{
+    size_t length = 0;
+    char ch;
+    size_t read_count;
+
+    if (!file || !line || capacity < 2)
+        return -1;
+
+    while ((read_count = fossil_io_filesys_file_read(file, &ch, 1, 1)) == 1) {
+        if (ch == '\n')
+            break;
+        if (length + 1 >= capacity) {
+            while (ch != '\n' &&
+                   fossil_io_filesys_file_read(file, &ch, 1, 1) == 1)
+                ;
+            line[0] = '\0';
+            return -1;
+        }
+        line[length++] = ch;
+    }
+
+    if (read_count != 1 && length == 0)
+        return 0;
+    line[length] = '\0';
+    return 1;
 }
 
 static int undo_confirm(void)
@@ -88,16 +99,7 @@ static int undo_confirm(void)
 
 static char *undo_duplicate(const char *text)
 {
-    size_t length;
-    char *copy;
-
-    if (!text)
-        return NULL;
-    length = strlen(text);
-    copy = (char *)malloc(length + 1);
-    if (copy)
-        memcpy(copy, text, length + 1);
-    return copy;
+    return fossil_io_cstring_dup(text);
 }
 
 static int undo_apply_line(char *line)
@@ -106,8 +108,6 @@ static int undo_apply_line(char *line)
     char *operation;
     char *a;
     char *b;
-    char *parts[3];
-    int count;
 
     undo_trim(line);
     if (!line[0] || line[0] == '#')
@@ -122,10 +122,8 @@ static int undo_apply_line(char *line)
         if (separator) {
             separator[0] = '\0';
             b = separator + 1;
-            count = 2;
         } else {
             b = NULL;
-            count = 1;
         }
     } else {
         operation = line;
@@ -146,9 +144,6 @@ static int undo_apply_line(char *line)
                 b = separator;
                 if (b)
                     while (*b == ' ') ++b;
-                count = 2;
-            } else {
-                count = 1;
             }
         }
     }
@@ -157,41 +152,38 @@ static int undo_apply_line(char *line)
     undo_trim(a);
     undo_trim(b);
 
-    parts[0] = operation;
-    parts[1] = a;
-    parts[2] = b;
-
-    if (!strcmp(operation, "CREATE") || !strcmp(operation, "NEW") ||
-        !strcmp(operation, "WRITE") && !b) {
+    if (fossil_io_cstring_equals(operation, "CREATE") ||
+        fossil_io_cstring_equals(operation, "NEW") ||
+        (fossil_io_cstring_equals(operation, "WRITE") && !b)) {
         if (!a)
             return -1;
         return fossil_io_filesys_remove(a, false) == 0 ? 0 : -1;
     }
 
-    if ((!strcmp(operation, "DELETE") && b) ||
-        (!strcmp(operation, "RESTORE") && b))
+    if ((fossil_io_cstring_equals(operation, "DELETE") && b) ||
+        (fossil_io_cstring_equals(operation, "RESTORE") && b))
         return undo_copy_file(a, b);
 
-    if (!strcmp(operation, "MOVE") || !strcmp(operation, "RENAME") ||
-        !strcmp(operation, "MV")) {
+    if (fossil_io_cstring_equals(operation, "MOVE") ||
+        fossil_io_cstring_equals(operation, "RENAME") ||
+        fossil_io_cstring_equals(operation, "MV")) {
         if (!a || !b)
             return -1;
         /* Log format in this command is source/destination, so reverse it. */
         return undo_move_file(b, a);
     }
 
-    if (!strcmp(operation, "COPY") || !strcmp(operation, "CP") ||
-        !strcmp(operation, "WRITE") && b) {
+    if (fossil_io_cstring_equals(operation, "COPY") ||
+        fossil_io_cstring_equals(operation, "CP") ||
+        (fossil_io_cstring_equals(operation, "WRITE") && b)) {
         if (!a || !b)
             return -1;
         /* Source and destination are recorded; undo COPY removes the copy. */
-        if (!strcmp(operation, "WRITE"))
+        if (fossil_io_cstring_equals(operation, "WRITE"))
             return undo_copy_file(a, b);
         return fossil_io_filesys_remove(b, false) == 0 ? 0 : -1;
     }
 
-    (void)parts;
-    (void)count;
     return -1;
 }
 
@@ -205,7 +197,7 @@ int fossil_command_undo(int help, int last, const char *file,
                         int interactive, int list)
 {
     const char *path;
-    FILE *log;
+    fossil_io_filesys_file_t log;
     char line[4096];
     char *selected = NULL;
 
@@ -220,52 +212,52 @@ int fossil_command_undo(int help, int last, const char *file,
     }
 
     path = undo_log_path();
-    log = fopen(path, "rb");
-    if (!log) {
+    memset(&log, 0, sizeof(log));
+    if (fossil_io_filesys_file_open(&log, path, "rb") != 0) {
         fossil_io_printf("{yellow}No undoable operations found.{reset}\n");
         return 0;
     }
 
     if (list) {
         fossil_io_printf("{bold}Undoable operations:{reset}\n");
-        while (fgets(line, sizeof(line), log)) {
+        while (undo_read_line(&log, line, sizeof(line)) > 0) {
             undo_trim(line);
             if (line[0] && line[0] != '#' &&
-                (!file || strstr(line, file)))
+                    (!file || fossil_io_cstring_contains(line, file)))
                 fossil_io_printf("  {cyan}%s{reset}\n", line);
         }
-        fclose(log);
+        fossil_io_filesys_file_close(&log);
         return 0;
     }
 
     if (last) {
-        while (fgets(line, sizeof(line), log)) {
+        while (undo_read_line(&log, line, sizeof(line)) > 0) {
             char *trimmed = undo_duplicate(line);
             if (trimmed) {
                 undo_trim(trimmed);
                 if (trimmed[0] && trimmed[0] != '#' &&
-                    (!file || strstr(trimmed, file))) {
-                    free(selected);
+                    (!file || fossil_io_cstring_contains(trimmed, file))) {
+                    fossil_io_cstring_free(selected);
                     selected = trimmed;
                 } else {
-                    free(trimmed);
+                    fossil_io_cstring_free(trimmed);
                 }
             }
         }
     } else {
-        while (fgets(line, sizeof(line), log)) {
+        while (undo_read_line(&log, line, sizeof(line)) > 0) {
             char *trimmed = undo_duplicate(line);
             if (!trimmed)
                 continue;
             undo_trim(trimmed);
             if (!trimmed[0] || trimmed[0] == '#' ||
-                (file && !strstr(trimmed, file))) {
-                free(trimmed);
+                (file && !fossil_io_cstring_contains(trimmed, file))) {
+                fossil_io_cstring_free(trimmed);
                 continue;
             }
 
             if (interactive && !undo_confirm()) {
-                free(trimmed);
+                fossil_io_cstring_free(trimmed);
                 continue;
             }
 
@@ -273,20 +265,20 @@ int fossil_command_undo(int help, int last, const char *file,
                 printf("Undid operation: %s\n", trimmed);
             else
                 fprintf(stderr, "Could not undo operation: %s\n", trimmed);
-            free(trimmed);
+            fossil_io_cstring_free(trimmed);
         }
-        fclose(log);
+        fossil_io_filesys_file_close(&log);
         return 0;
     }
 
-    fclose(log);
+    fossil_io_filesys_file_close(&log);
     if (!selected) {
         printf("No matching undo operation found.\n");
         return 1;
     }
 
     if (interactive && !undo_confirm()) {
-        free(selected);
+        fossil_io_cstring_free(selected);
         return 0;
     }
 
@@ -294,10 +286,10 @@ int fossil_command_undo(int help, int last, const char *file,
         printf("Undid operation: %s\n", selected);
     else {
         fprintf(stderr, "Could not undo operation: %s\n", selected);
-        free(selected);
+        fossil_io_cstring_free(selected);
         return 1;
     }
 
-    free(selected);
+    fossil_io_cstring_free(selected);
     return 0;
 }

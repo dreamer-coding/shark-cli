@@ -15,19 +15,15 @@
 
 // helpers up here
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <time.h>
 
 #ifdef _WIN32
-#include <direct.h>
-#include <windows.h>
+#define strcasecmp _stricmp
 #else
-#include <dirent.h>
-#include <unistd.h>
+#include <strings.h>
 #endif
 
 #ifndef FOSSIL_FILESYS_PATHSEP
@@ -50,11 +46,7 @@ typedef struct {
 
 static int show_is_hidden(const char *name)
 {
-#ifdef _WIN32
     return name[0] == '.';
-#else
-    return name[0] == '.';
-#endif
 }
 
 static int show_glob_match(const char *pattern, const char *text)
@@ -88,13 +80,22 @@ static int show_glob_match(const char *pattern, const char *text)
 
 static char *show_join_path(const char *a, const char *b)
 {
-    size_t la = strlen(a);
-    size_t lb = strlen(b);
-    int slash = la && (a[la - 1] == '/' || a[la - 1] == '\\');
-    char *path = (char *)malloc(la + lb + (slash ? 1 : 2));
-    if (!path)
+    size_t la = fossil_io_cstring_length(a);
+    size_t lb = fossil_io_cstring_length(b);
+    int separator = la && (a[la - 1] == '/' || a[la - 1] == '\\');
+    char *joined = (char *)fossil_sys_memory_alloc(la + lb + (separator ? 1 : 2));
+    char *path;
+
+    if (!joined)
         return NULL;
-    sprintf(path, "%s%s%s", a, slash ? "" : "/", b);
+    snprintf(joined, la + lb + (separator ? 1 : 2), "%s%c%s", a,
+             separator ? '\0' : FOSSIL_FILESYS_PATHSEP, b);
+    if (separator) {
+        /* The existing trailing separator already separates the components. */
+        memmove(joined + la, joined + la + 1, lb + 1);
+    }
+    path = fossil_io_filesys_path_normalize(joined);
+    fossil_sys_memory_free(joined);
     return path;
 }
 
@@ -103,12 +104,14 @@ static int show_type_allowed(int is_dir, const char *name, const char *type)
     if (!type || !*type)
         return 1;
 
-    if (!strcasecmp(type, "dir") || !strcasecmp(type, "directory") ||
-        !strcasecmp(type, "folder"))
+    if (!fossil_io_cstring_case_compare(type, "dir") ||
+        !fossil_io_cstring_case_compare(type, "directory") ||
+        !fossil_io_cstring_case_compare(type, "folder"))
         return is_dir;
-    if (!strcasecmp(type, "file") || !strcasecmp(type, "regular"))
+    if (!fossil_io_cstring_case_compare(type, "file") ||
+        !fossil_io_cstring_case_compare(type, "regular"))
         return !is_dir;
-    if (!strcasecmp(type, "hidden"))
+    if (!fossil_io_cstring_case_compare(type, "hidden"))
         return show_is_hidden(name);
 
     return 1;
@@ -122,11 +125,11 @@ static int show_size_allowed(long long value, const char *size)
     if (!size || !*size)
         return 1;
 
-    if (!strcasecmp(size, "small"))
+    if (!fossil_io_cstring_case_compare(size, "small"))
         return value < 1024;
-    if (!strcasecmp(size, "medium"))
+    if (!fossil_io_cstring_case_compare(size, "medium"))
         return value >= 1024 && value < 1024 * 1024;
-    if (!strcasecmp(size, "large"))
+    if (!fossil_io_cstring_case_compare(size, "large"))
         return value >= 1024 * 1024;
 
     end = NULL;
@@ -156,10 +159,10 @@ static void show_free_entries(show_entry *entries, size_t count)
 {
     size_t i;
     for (i = 0; i < count; ++i) {
-        free(entries[i].name);
-        free(entries[i].path);
+        fossil_io_cstring_free(entries[i].name);
+        fossil_sys_memory_free(entries[i].path);
     }
-    free(entries);
+    fossil_sys_memory_free(entries);
 }
 
 static int show_entry_compare(const void *left, const void *right)
@@ -168,14 +171,14 @@ static int show_entry_compare(const void *left, const void *right)
     const show_entry *b = (const show_entry *)right;
     if (a->modified != b->modified)
         return a->modified < b->modified ? 1 : -1;
-    return strcmp(a->name, b->name);
+    return fossil_io_cstring_compare(a->name, b->name);
 }
 
 static int show_name_compare(const void *left, const void *right)
 {
     const show_entry *a = (const show_entry *)left;
     const show_entry *b = (const show_entry *)right;
-    return strcmp(a->name, b->name);
+    return fossil_io_cstring_compare(a->name, b->name);
 }
 
 static int show_scan_dir(const char *dir, int all, int long_format,
@@ -185,126 +188,64 @@ static int show_scan_dir(const char *dir, int all, int long_format,
 {
     show_entry *entries = NULL;
     size_t count = 0, capacity = 0, i;
+    fossil_io_filesys_obj_t *objects;
 
-#ifdef _WIN32
-    char *pattern;
-    WIN32_FIND_DATAA found;
-    HANDLE handle;
-
-    pattern = show_join_path(dir, "*");
-    if (!pattern)
-        return 1;
-    handle = FindFirstFileA(pattern, &found);
-    free(pattern);
-    if (handle == INVALID_HANDLE_VALUE)
-        return 1;
-
-    do {
-        struct stat st;
-        char *full;
-        show_entry *grown;
-
-        if (!strcmp(found.cFileName, ".") || !strcmp(found.cFileName, ".."))
-            continue;
-        if (!all && show_is_hidden(found.cFileName))
-            continue;
-        if (!show_glob_match(match, found.cFileName))
-            continue;
-
-        full = show_join_path(dir, found.cFileName);
-        if (!full)
-            continue;
-        if (stat(full, &st) != 0)
-            st.st_size = 0;
-
-        {
-            int is_dir = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-            if (!show_type_allowed(is_dir, found.cFileName, type)) {
-                free(full);
-                continue;
-            }
-            if (!show_size_allowed((long long)st.st_size, size)) {
-                free(full);
-                continue;
-            }
-
-            if (count == capacity) {
-                size_t new_capacity = capacity ? capacity * 2 : 32;
-                grown = (show_entry *)realloc(entries, new_capacity * sizeof(*entries));
-                if (!grown) {
-                    free(full);
-                    continue;
-                }
-                entries = grown;
-                capacity = new_capacity;
-            }
-
-            entries[count].name = strdup(found.cFileName);
-            entries[count].path = full;
-            entries[count].file_size = (long long)st.st_size;
-            entries[count].modified = st.st_mtime;
-            entries[count].is_dir = is_dir;
-            ++count;
+    capacity = 64;
+    for (;;) {
+        size_t listed = 0;
+        objects = (fossil_io_filesys_obj_t *)fossil_sys_memory_alloc(capacity * sizeof(*objects));
+        if (!objects)
+            return 1;
+        if (fossil_io_filesys_dir_list(dir, objects, capacity, &listed) != 0) {
+            fossil_sys_memory_free(objects);
+            return 1;
         }
-    } while (FindNextFileA(handle, &found));
-    FindClose(handle);
-#else
-    DIR *d = opendir(dir);
-    struct dirent *item;
-
-    if (!d)
-        return 1;
-
-    while ((item = readdir(d)) != NULL) {
-        struct stat st;
-        char *full;
-        show_entry *grown;
-
-        if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, ".."))
-            continue;
-        if (!all && show_is_hidden(item->d_name))
-            continue;
-        if (!show_glob_match(match, item->d_name))
-            continue;
-
-        full = show_join_path(dir, item->d_name);
-        if (!full)
-            continue;
-        if (lstat(full, &st) != 0)
-            st.st_size = 0;
-
-        {
-            int is_dir = S_ISDIR(st.st_mode);
-            if (!show_type_allowed(is_dir, item->d_name, type)) {
-                free(full);
-                continue;
-            }
-            if (!show_size_allowed((long long)st.st_size, size)) {
-                free(full);
-                continue;
-            }
-
-            if (count == capacity) {
-                size_t new_capacity = capacity ? capacity * 2 : 32;
-                grown = (show_entry *)realloc(entries, new_capacity * sizeof(*entries));
-                if (!grown) {
-                    free(full);
-                    continue;
-                }
-                entries = grown;
-                capacity = new_capacity;
-            }
-
-            entries[count].name = strdup(item->d_name);
-            entries[count].path = full;
-            entries[count].file_size = (long long)st.st_size;
-            entries[count].modified = st.st_mtime;
-            entries[count].is_dir = is_dir;
-            ++count;
+        if (listed < capacity) {
+            count = listed;
+            break;
         }
+        fossil_sys_memory_free(objects);
+        if (capacity > (size_t)-1 / 2 / sizeof(*objects))
+            return 1;
+        capacity *= 2;
     }
-    closedir(d);
-#endif
+
+    entries = count ? (show_entry *)fossil_sys_memory_alloc(count * sizeof(*entries)) : NULL;
+    if (count && !entries) {
+        fossil_sys_memory_free(objects);
+        return 1;
+    }
+    capacity = count;
+    count = 0;
+    for (i = 0; i < capacity; ++i) {
+        char name[FOSSIL_FILESYS_MAX_PATH];
+        int is_dir = objects[i].type == FOSSIL_FILESYS_TYPE_DIR;
+        char *full;
+
+        if (fossil_io_filesys_basename(objects[i].path, name, sizeof(name)) != 0)
+            continue;
+        if (!all && show_is_hidden(name))
+            continue;
+        if (!show_glob_match(match, name) ||
+            !show_type_allowed(is_dir, name, type) ||
+            !show_size_allowed((long long)objects[i].size, size))
+            continue;
+
+        full = objects[i].path[0] ? strdup(objects[i].path) : show_join_path(dir, name);
+        if (!full)
+            continue;
+        entries[count].name = fossil_io_cstring_dup(name);
+        if (!entries[count].name) {
+            fossil_sys_memory_free(full);
+            continue;
+        }
+        entries[count].path = full;
+        entries[count].file_size = (long long)objects[i].size;
+        entries[count].modified = objects[i].modified_at;
+        entries[count].is_dir = is_dir;
+        ++count;
+    }
+    fossil_sys_memory_free(objects);
 
     if (time)
         qsort(entries, count, sizeof(*entries), show_entry_compare);

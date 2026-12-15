@@ -28,18 +28,19 @@
 #include <windows.h>
 #include <shellapi.h>
 #else
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <dirent.h>
 #include <unistd.h>
-#include <errno.h>
-#include <fcntl.h>
 #endif
+
+static void fossil_move_memory_free(void *ptr)
+{
+    if (ptr) fossil_sys_memory_free(ptr);
+}
 
 static int fossil_move_match(const char *pattern, const char *text)
 {
     if (!pattern || !*pattern) return 0;
-    if (strstr(pattern, text) || strstr(text, pattern)) return 1;
+    if (fossil_io_cstring_contains(text, pattern) ||
+        fossil_io_cstring_contains(pattern, text)) return 1;
 
     while (*pattern) {
         if (*pattern == '*') {
@@ -58,149 +59,140 @@ static int fossil_move_match(const char *pattern, const char *text)
     return *text == '\0';
 }
 
-#ifndef _WIN32
 static int fossil_move_exists(const char *path)
 {
-    struct stat st;
-    return stat(path, &st) == 0;
+    return fossil_io_filesys_exists(path) > 0;
 }
 
 static int fossil_move_is_dir(const char *path)
 {
-    struct stat st;
-    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+    return fossil_io_filesys_dir_exists(path) > 0;
 }
 
 static char *fossil_move_join(const char *left, const char *right)
 {
-    size_t a = strlen(left), b = strlen(right);
-    int slash = a > 0 && left[a - 1] != '/';
-    char *out = (char *)malloc(a + (size_t)slash + b + 1);
+    size_t a = fossil_io_cstring_length(left);
+    size_t b = fossil_io_cstring_length(right);
+    int slash = a > 0 && left[a - 1] != FOSSIL_FILESYS_PATHSEP;
+    char *out = (char *)fossil_sys_memory_alloc(a + (size_t)slash + b + 1);
     if (!out) return NULL;
-    sprintf(out, "%s%s%s", left, slash ? "/" : "", right);
+    sprintf(out, "%s%s%s", left, slash ? (FOSSIL_FILESYS_PATHSEP == '/' ? "/" : "\\") : "", right);
     return out;
-}
-
-static int fossil_move_copy_file(const char *src, const char *dst)
-{
-    FILE *in = fopen(src, "rb");
-    FILE *out;
-    char buf[8192];
-    size_t n;
-
-    if (!in) return -1;
-    out = fopen(dst, "wb");
-    if (!out) { fclose(in); return -1; }
-
-    while ((n = fread(buf, 1, sizeof(buf), in)) != 0) {
-        if (fwrite(buf, 1, n, out) != n) {
-            fclose(in); fclose(out); return -1;
-        }
-    }
-    fclose(in); fclose(out);
-    return ferror(in) ? -1 : 0;
 }
 
 static int fossil_move_copy_dir(const char *src, const char *dst,
                                 const char *exclude, int progress)
 {
-    DIR *dir;
-    struct dirent *entry;
+    fossil_io_filesys_obj_t entries[256];
+    size_t count = 0, i;
 
-    if (mkdir(dst, 0777) != 0 && errno != EEXIST) return -1;
-    dir = opendir(src);
-    if (!dir) return -1;
+    if (fossil_io_filesys_dir_create(dst, true) != 0 ||
+        fossil_io_filesys_dir_list(src, entries,
+                                   sizeof(entries) / sizeof(entries[0]), &count) != 0)
+        return -1;
 
-    while ((entry = readdir(dir)) != NULL) {
-        char *a, *b;
-        struct stat st;
-        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
-        a = fossil_move_join(src, entry->d_name);
-        b = fossil_move_join(dst, entry->d_name);
-        if (!a || !b) { free(a); free(b); closedir(dir); return -1; }
-        if (exclude && fossil_move_match(exclude, entry->d_name)) {
-            free(a); free(b); continue;
-        }
-        if (lstat(a, &st) == 0 && S_ISDIR(st.st_mode)) {
+    for (i = 0; i < count; ++i) {
+        char *a = NULL, *b = NULL;
+        const char *source = entries[i].path;
+        const char *name;
+        const char *slash;
+        if (!source[0]) continue;
+        slash = strrchr(source, FOSSIL_FILESYS_PATHSEP);
+        name = slash ? slash + 1 : source;
+        if (exclude && fossil_move_match(exclude, name)) continue;
+        a = fossil_sys_memory_strdup(source);
+        b = fossil_move_join(dst, name);
+        if (!a || !b) { fossil_move_memory_free(a); fossil_move_memory_free(b); return -1; }
+        if (entries[i].type == FOSSIL_FILESYS_TYPE_DIR) {
             if (fossil_move_copy_dir(a, b, exclude, progress) != 0) {
-                free(a); free(b); closedir(dir); return -1;
+                fossil_move_memory_free(a); fossil_move_memory_free(b); return -1;
             }
-        } else {
-            if (fossil_move_copy_file(a, b) != 0) {
-                free(a); free(b); closedir(dir); return -1;
-            }
+        } else if (fossil_io_filesys_copy(a, b, false) != 0) {
+            fossil_move_memory_free(a); fossil_move_memory_free(b); return -1;
         }
         if (progress) fprintf(stderr, "moving: %s -> %s\n", a, b);
-        free(a); free(b);
+        fossil_move_memory_free(a); fossil_move_memory_free(b);
     }
-    closedir(dir);
     return 0;
-}
-
-static int fossil_move_remove_dir(const char *path)
-{
-    DIR *dir = opendir(path);
-    struct dirent *entry;
-    if (!dir) return -1;
-    while ((entry = readdir(dir)) != NULL) {
-        char *p;
-        struct stat st;
-        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
-        p = fossil_move_join(path, entry->d_name);
-        if (!p) { closedir(dir); return -1; }
-        if (lstat(p, &st) == 0 && S_ISDIR(st.st_mode)) fossil_move_remove_dir(p);
-        else remove(p);
-        free(p);
-    }
-    closedir(dir);
-    return rmdir(path);
 }
 
 static int fossil_move_remove(const char *path)
 {
-    if (fossil_move_is_dir(path)) return fossil_move_remove_dir(path);
-    return remove(path);
+    return fossil_io_filesys_remove(path, true);
 }
-#endif
+
+static int fossil_move_copy_file(const char *src, const char *dst)
+{
+    return fossil_io_filesys_copy(src, dst, false);
+}
 
 #ifdef _WIN32
-static int fossil_move_exists(const wchar_t *path)
+static char *fossil_move_wide_to_utf8(const wchar_t *path)
 {
-    DWORD attrs = GetFileAttributesW(path);
-    return attrs != INVALID_FILE_ATTRIBUTES;
+    int length = WideCharToMultiByte(CP_UTF8, 0, path, -1, NULL, 0, NULL, NULL);
+    char *result;
+    if (length <= 0) return NULL;
+    result = (char *)fossil_sys_memory_alloc((size_t)length);
+    if (!result) return NULL;
+    if (!WideCharToMultiByte(CP_UTF8, 0, path, -1, result, length, NULL, NULL)) {
+        fossil_move_memory_free(result);
+        return NULL;
+    }
+    return result;
 }
 
-static void fossil_move_free_argv(wchar_t **argv, int argc)
+static void fossil_move_free_argv(wchar_t **argv)
 {
-    (void)argc;
     if (argv) LocalFree(argv);
 }
 #else
 static char **fossil_move_argv(int *count)
 {
     char **result = NULL;
-    FILE *file;
+    fossil_io_filesys_file_t file;
     char *data = NULL;
-    long length;
+    size_t length = 0, capacity = 4096, bytes;
     int i, n = 0;
+    char chunk[4096];
 
-    file = fopen("/proc/self/cmdline", "rb");
-    if (!file) { *count = 0; return NULL; }
-    fseek(file, 0, SEEK_END);
-    length = ftell(file);
-    rewind(file);
-    data = (char *)malloc((size_t)length + 1);
-    if (!data) { fclose(file); *count = 0; return NULL; }
-    if (length > 0) fread(data, 1, (size_t)length, file);
-    fclose(file);
+    if (!count) return NULL;
+    *count = 0;
+    if (fossil_io_filesys_file_open(&file, "/proc/self/cmdline", "rb") != 0)
+        return NULL;
+    data = (char *)fossil_sys_memory_alloc(capacity + 1);
+    if (!data) {
+        fossil_io_filesys_file_close(&file);
+        return NULL;
+    }
+    while ((bytes = fossil_io_filesys_file_read(&file, chunk, 1, sizeof(chunk))) > 0) {
+        char *larger;
+        if (bytes > (size_t)-1 - length - 1) {
+            fossil_move_memory_free(data);
+            fossil_io_filesys_file_close(&file);
+            return NULL;
+        }
+        if (length + bytes > capacity) {
+            capacity = length + bytes;
+            larger = (char *)fossil_sys_memory_realloc(data, capacity + 1);
+            if (!larger) {
+                fossil_move_memory_free(data);
+                fossil_io_filesys_file_close(&file);
+                return NULL;
+            }
+            data = larger;
+        }
+        fossil_sys_memory_copy(data + length, chunk, bytes);
+        length += bytes;
+    }
+    fossil_io_filesys_file_close(&file);
     data[length] = '\0';
 
-    for (i = 0; i < length; ++i) if (data[i] == '\0') ++n;
-    result = (char **)calloc((size_t)(n + 1), sizeof(char *));
-    if (!result) { free(data); *count = 0; return NULL; }
+    for (i = 0; (size_t)i < length; ++i) if (data[i] == '\0') ++n;
+    result = (char **)fossil_sys_memory_calloc((size_t)(n + 1), sizeof(char *));
+    if (!result) { fossil_move_memory_free(data); *count = 0; return NULL; }
     n = 0;
     result[n++] = data;
-    for (i = 0; i < length; ++i) {
+    for (i = 0; (size_t)i < length; ++i) {
         if (data[i] == '\0') {
             if (i + 1 < length) result[n++] = data + i + 1;
         }
@@ -234,6 +226,7 @@ int fossil_command_move(int help, int force, int interactive,
     {
         wchar_t **argv;
         wchar_t *src = NULL, *dst = NULL;
+        char *src_path = NULL, *dst_path = NULL;
         int argc, operands = 0, i;
         int rc;
 
@@ -247,53 +240,75 @@ int fossil_command_move(int help, int force, int interactive,
         }
         if (!src || !dst) {
             fossil_io_printf("{red}move: SOURCE and DESTINATION are required{reset}\n");
-            fossil_move_free_argv(argv, argc);
+            fossil_move_free_argv(argv);
             return 1;
         }
         if (operands > 0) {
             fossil_io_printf("{red}move: too many operands{reset}\n");
-            fossil_move_free_argv(argv, argc);
+            fossil_move_free_argv(argv);
             return 1;
         }
 
-        if (exclude) {
-            int len = WideCharToMultiByte(CP_UTF8, 0, src, -1, NULL, 0, NULL, NULL);
-            char *wide_src = len > 0 ? (char *)malloc((size_t)len) : NULL;
-            if (wide_src) {
-                WideCharToMultiByte(CP_UTF8, 0, src, -1, wide_src, len, NULL, NULL);
-                if (fossil_move_match(exclude, wide_src)) {
-                    free(wide_src);
-                    fossil_move_free_argv(argv, argc);
-                    return 0;
-                }
-                free(wide_src);
-            }
+        src_path = fossil_move_wide_to_utf8(src);
+        dst_path = fossil_move_wide_to_utf8(dst);
+        if (!src_path || !dst_path) {
+            fossil_io_printf("{red}move: could not convert path{reset}\n");
+            fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+            return 1;
+        }
+        if (!fossil_move_exists(src_path)) {
+            fossil_io_printf("{red}move: '%s': No such file or directory{reset}\n", src_path);
+            fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+            return 1;
+        }
+        if (exclude && fossil_move_match(exclude, src_path)) {
+            fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+            return 0;
         }
 
-        if (fossil_move_exists(dst) && interactive && !force) {
+        if (fossil_move_exists(dst_path) && interactive && !force) {
             wchar_t answer[8];
             fossil_io_printf("replace '%ls'? [y/N] ", dst);
             if (!fgetws(answer, (int)(sizeof(answer) / sizeof(answer[0])), stdin) ||
                 (answer[0] != L'y' && answer[0] != L'Y')) {
-                fossil_move_free_argv(argv, argc);
+                fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
                 return 0;
             }
         }
-        if (backup && fossil_move_exists(dst)) {
-            wchar_t bak[MAX_PATH];
-            wcsncpy(bak, dst, MAX_PATH - 1); bak[MAX_PATH - 1] = L'\0';
-            wcsncat(bak, L"~", MAX_PATH - wcslen(bak) - 1);
-            if (!MoveFileExW(dst, bak, MOVEFILE_REPLACE_EXISTING)) {
-                fossil_io_printf("{red}move: could not create backup{reset}\n");
-                fossil_move_free_argv(argv, argc); return 1;
+        if (backup && fossil_move_exists(dst_path)) {
+            size_t n = fossil_io_cstring_length(dst_path) + 2;
+            char *bak = (char *)fossil_sys_memory_alloc(n);
+            if (!bak) {
+                fossil_io_printf("{red}move: out of memory{reset}\n");
+                fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+                return 1;
             }
+            snprintf(bak, n, "%s~", dst_path);
+            fossil_move_remove(bak);
+            if (fossil_io_filesys_move(dst_path, bak) != 0) {
+                fossil_io_printf("{red}move: could not create backup{reset}\n");
+                fossil_move_memory_free(bak); fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+                return 1;
+            }
+            fossil_move_memory_free(bak);
+        } else if (force && fossil_move_exists(dst_path) &&
+                   fossil_move_remove(dst_path) != 0) {
+            fossil_io_printf("{red}move: could not replace destination{reset}\n");
+            fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+            return 1;
         }
-        rc = MoveFileExW(src, dst, MOVEFILE_REPLACE_EXISTING |
-                         (atomic ? MOVEFILE_WRITE_THROUGH : 0));
-        if (!rc) rc = CopyFileW(src, dst, FALSE); /* second pass for compatible fallback */
-        if (rc && progress) fossil_io_printf("{cyan}moving:{reset} %ls -> %ls\n", src, dst);
-        fossil_move_free_argv(argv, argc);
-        return rc ? 0 : 1;
+        rc = fossil_io_filesys_move(src_path, dst_path);
+        if (rc != 0 && !atomic) {
+            if (fossil_move_is_dir(src_path))
+                rc = fossil_move_copy_dir(src_path, dst_path, exclude, progress);
+            else
+                rc = fossil_move_copy_file(src_path, dst_path);
+            if (rc == 0) fossil_move_remove(src_path);
+        }
+        if (rc == 0 && progress)
+            fossil_io_printf("{cyan}moving:{reset} %s -> %s\n", src_path, dst_path);
+        fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
+        return rc == 0 ? 0 : 1;
     }
 #else
     {
@@ -308,7 +323,6 @@ int fossil_command_move(int help, int force, int interactive,
             if (!strcmp(arg, "--") && i + 1 < argc) {
                 ++i;
                 if (!src) src = argv[i];
-                else if (!dst) dst = argv[i];
                 else ++operands;
                 continue;
             }
@@ -320,20 +334,20 @@ int fossil_command_move(int help, int force, int interactive,
 
         if (!src || !dst) {
             fossil_io_printf("{red}move: SOURCE and DESTINATION are required{reset}\n");
-            free(argv[0]); free(argv);
+            fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv);
             return 1;
         }
         if (operands > 0) {
             fossil_io_printf("{red}move: too many operands{reset}\n");
-            free(argv[0]); free(argv);
+            fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv);
             return 1;
         }
         if (!fossil_move_exists(src)) {
             fossil_io_printf("{red}move: '%s': No such file or directory{reset}\n", src);
-            free(argv[0]); free(argv); return 1;
+            fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
         }
         if (exclude && fossil_move_match(exclude, src)) {
-            free(argv[0]); free(argv); return 0;
+            fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 0;
         }
 
         if (fossil_move_exists(dst) && interactive && !force) {
@@ -341,40 +355,44 @@ int fossil_command_move(int help, int force, int interactive,
             fossil_io_printf("replace '%s'? [y/N] ", dst);
             if (!fgets(answer, sizeof(answer), stdin) ||
                 (answer[0] != 'y' && answer[0] != 'Y')) {
-                free(argv[0]); free(argv); return 0;
+                fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 0;
             }
         }
 
         if (backup && fossil_move_exists(dst)) {
-            size_t n = strlen(dst) + 2;
-            char *bak = (char *)malloc(n);
+            size_t n = fossil_io_cstring_length(dst) + 2;
+            char *bak = (char *)fossil_sys_memory_alloc(n);
             if (bak) {
                 snprintf(bak, n, "%s~", dst);
                 fossil_move_remove(bak);
-                if (rename(dst, bak) != 0) {
+                if (fossil_io_filesys_move(dst, bak) != 0) {
                     fossil_io_printf("{red}move: could not create backup{reset}\n");
-                    free(bak); free(argv[0]); free(argv); return 1;
+                    fossil_move_memory_free(bak); fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
                 }
-                free(bak);
+                fossil_move_memory_free(bak);
             } else {
                 fossil_io_printf("{red}move: out of memory{reset}\n");
-                free(argv[0]); free(argv); return 1;
+                fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
             }
+        } else if (force && fossil_move_exists(dst) &&
+                   fossil_move_remove(dst) != 0) {
+            fossil_io_printf("{red}move: could not replace destination{reset}\n");
+            fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
         }
 
         if (atomic || fossil_move_is_dir(src) == 0) {
-            if (rename(src, dst) == 0) {
+            if (fossil_io_filesys_move(src, dst) == 0) {
                 if (progress) fossil_io_printf("{cyan}moving:{reset} %s -> %s\n", src, dst);
             } else if (!atomic && fossil_move_is_dir(src)) {
                 if (fossil_move_copy_dir(src, dst, exclude, progress) != 0) {
                     fossil_io_printf("{red}move: failed to copy directory{reset}\n");
-                    free(argv[0]); free(argv); return 1;
+                    fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
                 }
                 fossil_move_remove(src);
             } else {
                 if (fossil_move_copy_file(src, dst) != 0) {
                     fossil_io_printf("{red}move: failed to copy file{reset}\n");
-                    free(argv[0]); free(argv); return 1;
+                    fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
                 }
                 fossil_move_remove(src);
                 if (progress) fossil_io_printf("{cyan}moving:{reset} %s -> %s\n", src, dst);
@@ -382,12 +400,12 @@ int fossil_command_move(int help, int force, int interactive,
         } else {
             if (fossil_move_copy_dir(src, dst, exclude, progress) != 0) {
                 fossil_io_printf("{red}move: failed to copy directory{reset}\n");
-                free(argv[0]); free(argv); return 1;
+                fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
             }
             fossil_move_remove(src);
         }
 
-        free(argv[0]); free(argv);
+        fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv);
         return 0;
     }
 #endif
