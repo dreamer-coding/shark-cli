@@ -135,7 +135,7 @@ int fossil_command_swap(int help, int force, int interactive,
 
     const char *base = temp && *temp ? temp : ".";
     if (fossil_swap_mkdir_p(base) == 0) {
-        fprintf(stderr, "swap: cannot create temporary directory '%s'\n", base);
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary directory '%s'\n", base);
         return 1;
     }
 
@@ -154,7 +154,7 @@ int fossil_command_swap(int help, int force, int interactive,
     char *work = fossil_swap_join(base, stamp);
     if (!work || fossil_swap_mkdir_p(work) == 0) {
         fossil_io_cstring_free(work);
-        fprintf(stderr, "swap: cannot create temporary workspace\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary workspace\n");
         return 1;
     }
 
@@ -164,7 +164,7 @@ int fossil_command_swap(int help, int force, int interactive,
         fossil_io_cstring_free(work);
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
-        fprintf(stderr, "swap: out of memory\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: out of memory\n");
         return 1;
     }
 
@@ -172,7 +172,7 @@ int fossil_command_swap(int help, int force, int interactive,
         struct stat sa, sb, st;
         if (stat(a, &sa) == 0 && stat(b, &sb) == 0 && stat(base, &st) == 0 &&
             (sa.st_dev != sb.st_dev || sa.st_dev != st.st_dev || sb.st_dev != st.st_dev)) {
-            fprintf(stderr, "swap: operands and temporary storage must be on the same device\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "swap: operands and temporary storage must be on the same device\n");
             fossil_swap_remove_tree(work);
             fossil_io_cstring_free(tmp_a);
             fossil_io_cstring_free(tmp_b);
@@ -182,7 +182,7 @@ int fossil_command_swap(int help, int force, int interactive,
     }
 
     if (!fossil_swap_move(a, tmp_a)) {
-        fprintf(stderr, "swap: failed to stage '%s'\n", a);
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: failed to stage '%s'\n", a);
         fossil_swap_remove_tree(work);
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
@@ -192,7 +192,7 @@ int fossil_command_swap(int help, int force, int interactive,
 
     if (!fossil_swap_move(b, tmp_b)) {
         fossil_swap_move(tmp_a, a);
-        fprintf(stderr, "swap: failed to stage '%s'\n", b);
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: failed to stage '%s'\n", b);
         fossil_swap_remove_tree(work);
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
@@ -220,7 +220,7 @@ int fossil_command_swap(int help, int force, int interactive,
     if (!complete) {
         fossil_swap_move(tmp_b, b);
         fossil_swap_move(tmp_a, a);
-        fprintf(stderr, "swap: failed to complete exchange\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: failed to complete exchange\n");
         fossil_swap_remove_tree(work);
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);

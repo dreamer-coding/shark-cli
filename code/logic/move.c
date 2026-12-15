@@ -106,7 +106,7 @@ static int fossil_move_copy_dir(const char *src, const char *dst,
         } else if (fossil_io_filesys_copy(a, b, false) != 0) {
             fossil_move_memory_free(a); fossil_move_memory_free(b); return -1;
         }
-        if (progress) fprintf(stderr, "moving: %s -> %s\n", a, b);
+        if (progress) fossil_io_fprintf(FOSSIL_STDERR, "moving: %s -> %s\n", a, b);
         fossil_move_memory_free(a); fossil_move_memory_free(b);
     }
     return 0;

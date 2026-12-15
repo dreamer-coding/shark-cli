@@ -149,7 +149,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
                                     int *missing)
 {
     if (summary) {
-        printf("summary: comparing %s and %s\n", left, right);
+        fossil_io_printf("summary: comparing %s and %s\n", left, right);
     }
 
 #ifdef _WIN32
@@ -159,7 +159,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
     fossil_compare_join_path(pattern, sizeof(pattern), left, "*");
     handle = _findfirst(pattern, &info);
     if (handle == -1) {
-        fprintf(stderr, "compare: cannot read directory '%s': %s\n",
+        fossil_io_fprintf(FOSSIL_STDERR, "compare: cannot read directory '%s': %s\n",
                 left, strerror(errno));
         return -1;
     }
@@ -176,12 +176,12 @@ static int fossil_compare_directory(ccstring left, ccstring right,
             ++(*missing);
             ++(*different);
             if (!brief)
-                printf("only in %s: %s\n", left, info.name);
+                fossil_io_printf("only in %s: %s\n", left, info.name);
         } else if (!fossil_compare_is_directory(lp) && fossil_compare_is_directory(rp)) {
             ++(*missing);
             ++(*different);
             if (!brief)
-                printf("only in %s: %s\n", right, info.name);
+                fossil_io_printf("only in %s: %s\n", right, info.name);
         } else if (fossil_compare_is_directory(lp)) {
             if (recursive)
                 fossil_compare_directory(lp, rp, recursive, ignore_case,
@@ -193,7 +193,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
                 ++(*missing);
                 ++(*different);
                 if (!brief)
-                    printf("only in %s: %s\n", left, info.name);
+                    fossil_io_printf("only in %s: %s\n", left, info.name);
             } else {
                 size_t line = 0;
                 int result = fossil_compare_files(lp, rp, ignore_case, brief, &line);
@@ -219,7 +219,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
                 ++(*missing);
                 ++(*different);
                 if (!brief)
-                    printf("only in %s: %s\n", right, info.name);
+                    fossil_io_printf("only in %s: %s\n", right, info.name);
             }
         } while (_findnext(handle, &info) == 0);
         _findclose(handle);
@@ -228,7 +228,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
     DIR *dir = opendir(left);
     struct dirent *entry;
     if (!dir) {
-        fprintf(stderr, "compare: cannot read directory '%s': %s\n",
+        fossil_io_fprintf(FOSSIL_STDERR, "compare: cannot read directory '%s': %s\n",
                 left, strerror(errno));
         return -1;
     }
@@ -245,12 +245,12 @@ static int fossil_compare_directory(ccstring left, ccstring right,
             ++(*missing);
             ++(*different);
             if (!brief)
-                printf("only in %s: %s\n", left, entry->d_name);
+                fossil_io_printf("only in %s: %s\n", left, entry->d_name);
         } else if (!fossil_compare_is_directory(lp) && fossil_compare_is_directory(rp)) {
             ++(*missing);
             ++(*different);
             if (!brief)
-                printf("only in %s: %s\n", right, entry->d_name);
+                fossil_io_printf("only in %s: %s\n", right, entry->d_name);
         } else if (fossil_compare_is_directory(lp)) {
             if (recursive)
                 fossil_compare_directory(lp, rp, recursive, ignore_case,
@@ -262,7 +262,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
                 ++(*missing);
                 ++(*different);
                 if (!brief)
-                    printf("only in %s: %s\n", left, entry->d_name);
+                    fossil_io_printf("only in %s: %s\n", left, entry->d_name);
             } else {
                 size_t line = 0;
                 int result = fossil_compare_files(lp, rp, ignore_case, brief, &line);
@@ -289,7 +289,7 @@ static int fossil_compare_directory(ccstring left, ccstring right,
             ++(*missing);
             ++(*different);
             if (!brief)
-                printf("only in %s: %s\n", right, entry->d_name);
+                fossil_io_printf("only in %s: %s\n", right, entry->d_name);
         }
     }
     closedir(dir);
@@ -309,11 +309,11 @@ int fossil_command_compare(int help, int recursive,
                            int ignore_case, int summary, int brief)
 {
     if (help) {
-        printf("Usage: fossil compare [options] <file1|dir1> <file2|dir2>\n");
-        printf("  -r, --recursive   Compare directory contents recursively\n");
-        printf("  -i, --ignore-case  Ignore letter case\n");
-        printf("  -s, --summary      Print a summary\n");
-        printf("  -b, --brief        Only report that differences exist\n");
+        fossil_io_printf("Usage: fossil compare [options] <file1|dir1> <file2|dir2>\n");
+        fossil_io_printf("  -r, --recursive   Compare directory contents recursively\n");
+        fossil_io_printf("  -i, --ignore-case  Ignore letter case\n");
+        fossil_io_printf("  -s, --summary      Print a summary\n");
+        fossil_io_printf("  -b, --brief        Only report that differences exist\n");
         return 0;
     }
 
@@ -332,7 +332,7 @@ int fossil_command_compare(int help, int recursive,
 
 #if defined(__GNUC__) && !defined(_WIN32)
     if (!FOSSIL_COMPARE_HAS_APP_ARGS) {
-        printf("compare: usage error: file or directory operands are required\n");
+        fossil_io_printf("compare: usage error: file or directory operands are required\n");
         return 1;
     }
     app_argc = fossil_app_argc;
@@ -358,12 +358,12 @@ int fossil_command_compare(int help, int recursive,
     }
 
     if (!left || !right) {
-        printf("compare: usage error: file or directory operands are required\n");
+        fossil_io_printf("compare: usage error: file or directory operands are required\n");
         return 1;
     }
 
     if (summary) {
-        printf("summary: comparing %s and %s\n", left, right);
+        fossil_io_printf("summary: comparing %s and %s\n", left, right);
     }
 
     int different = 0;
@@ -373,7 +373,7 @@ int fossil_command_compare(int help, int recursive,
     if (fossil_compare_is_directory(left) || fossil_compare_is_directory(right)) {
         if (!fossil_compare_is_directory(left) || !fossil_compare_is_directory(right)) {
             if (!brief)
-                printf("only in %s: %s\n",
+                fossil_io_printf("only in %s: %s\n",
                        fossil_compare_is_directory(left) ? left : right,
                        fossil_compare_is_directory(left) ? right : left);
             return 1;
@@ -395,7 +395,7 @@ int fossil_command_compare(int help, int recursive,
     }
 
     if (summary) {
-        printf("summary: %d compared, %d different, %d missing\n",
+        fossil_io_printf("summary: %d compared, %d different, %d missing\n",
                compared, different, missing);
     }
 

@@ -110,17 +110,17 @@ int fossil_command_archive(int help, int create, int extract,
     }
 
     if (!file || !*file) {
-        fprintf(stderr, "archive: an archive file name is required (-f/--file)\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "archive: an archive file name is required (-f/--file)\n");
         return 1;
     }
 
     if ((create + extract + list) != 1) {
-        fprintf(stderr, "archive: select exactly one action: create, extract, or list\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "archive: select exactly one action: create, extract, or list\n");
         return 1;
     }
 
     if (fossil_io_cstring_length_safe(file, sizeof(archive_path)) >= sizeof(archive_path)) {
-        fprintf(stderr, "archive: archive file name is too long\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "archive: archive file name is too long\n");
         return 1;
     }
     memcpy(archive_path, file, fossil_io_cstring_length(file) + 1);
@@ -128,7 +128,7 @@ int fossil_command_archive(int help, int create, int extract,
 
     if (compress && *compress) {
         if (compress[0] < '1' || compress[0] > '9' || compress[1] != '\0') {
-            fprintf(stderr, "archive: compression level must be between 1 and 9\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "archive: compression level must be between 1 and 9\n");
             return 1;
         }
     }
@@ -138,11 +138,11 @@ int fossil_command_archive(int help, int create, int extract,
         fossil_io_archive_type_t type = archive_type_from_path(archive_path);
 
         if (progress)
-            puts("Listing archive...");
+            fossil_io_puts("Listing archive...");
         archive = fossil_io_archive_open(archive_path, type, FOSSIL_IO_ARCHIVE_READ,
                                          FOSSIL_IO_COMPRESSION_NONE);
         if (!archive) {
-            fprintf(stderr, "archive: unable to open archive\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "archive: unable to open archive\n");
             return 1;
         }
         fossil_io_archive_print(archive);
@@ -155,16 +155,16 @@ int fossil_command_archive(int help, int create, int extract,
         fossil_io_archive_type_t type = archive_type_from_path(archive_path);
 
         if (progress)
-            puts("Extracting archive...");
+            fossil_io_puts("Extracting archive...");
         archive = fossil_io_archive_open(archive_path, type, FOSSIL_IO_ARCHIVE_READ,
                                          FOSSIL_IO_COMPRESSION_NONE);
         if (!archive) {
-            fprintf(stderr, "archive: unable to open archive\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "archive: unable to open archive\n");
             return 1;
         }
         if (!fossil_io_archive_extract_all(archive, ".")) {
             fossil_io_archive_close(archive);
-            fprintf(stderr, "archive: extraction failed\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "archive: extraction failed\n");
             return 1;
         }
         fossil_io_archive_close(archive);
@@ -180,13 +180,13 @@ int fossil_command_archive(int help, int create, int extract,
         archive = fossil_io_archive_create(archive_path, type,
                                            archive_compression_level(compress));
         if (!archive) {
-            fprintf(stderr, "archive: unable to create archive\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "archive: unable to create archive\n");
             return 1;
         }
 
         if (!fossil_io_archive_add_directory(archive, ".", "")) {
             fossil_io_archive_close(archive);
-            fprintf(stderr, "archive: failed to add directory contents\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "archive: failed to add directory contents\n");
             return 1;
         }
 
@@ -194,7 +194,7 @@ int fossil_command_archive(int help, int create, int extract,
             char exclude_path[FOSSIL_FILESYS_MAX_PATH];
             if (fossil_io_cstring_length_safe(exclude, sizeof(exclude_path)) >= sizeof(exclude_path)) {
                 fossil_io_archive_close(archive);
-                fprintf(stderr, "archive: exclude path is too long\n");
+                fossil_io_fprintf(FOSSIL_STDERR, "archive: exclude path is too long\n");
                 return 1;
             }
             memcpy(exclude_path, exclude, fossil_io_cstring_length(exclude) + 1);

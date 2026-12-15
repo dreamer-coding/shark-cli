@@ -262,9 +262,9 @@ int fossil_command_undo(int help, int last, const char *file,
             }
 
             if (undo_apply_line(trimmed) == 0)
-                printf("Undid operation: %s\n", trimmed);
+                fossil_io_printf("Undid operation: %s\n", trimmed);
             else
-                fprintf(stderr, "Could not undo operation: %s\n", trimmed);
+                fossil_io_fprintf(FOSSIL_STDERR, "Could not undo operation: %s\n", trimmed);
             fossil_io_cstring_free(trimmed);
         }
         fossil_io_filesys_file_close(&log);
@@ -273,7 +273,7 @@ int fossil_command_undo(int help, int last, const char *file,
 
     fossil_io_filesys_file_close(&log);
     if (!selected) {
-        printf("No matching undo operation found.\n");
+        fossil_io_printf("No matching undo operation found.\n");
         return 1;
     }
 
@@ -283,9 +283,9 @@ int fossil_command_undo(int help, int last, const char *file,
     }
 
     if (undo_apply_line(selected) == 0)
-        printf("Undid operation: %s\n", selected);
+        fossil_io_printf("Undid operation: %s\n", selected);
     else {
-        fprintf(stderr, "Could not undo operation: %s\n", selected);
+        fossil_io_fprintf(FOSSIL_STDERR, "Could not undo operation: %s\n", selected);
         fossil_io_cstring_free(selected);
         return 1;
     }

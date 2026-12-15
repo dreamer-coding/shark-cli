@@ -235,7 +235,7 @@ static void fossil_search_directory(const char *directory,
                 (!name || fossil_search_name_match(entry_name, name, ignore_case)) &&
                 !content && fossil_search_size_match(size,
                                                      (unsigned long long)entry->size)) {
-                puts(entry->path);
+                fossil_io_puts(entry->path);
             }
             if (recursive && (max_depth <= 0 || depth < max_depth))
                 fossil_search_directory(entry->path, recursive, name, content,
@@ -246,7 +246,7 @@ static void fossil_search_directory(const char *directory,
                    fossil_search_size_match(size,
                                             (unsigned long long)entry->size) &&
                    fossil_search_content_match(entry->path, content, ignore_case)) {
-            puts(entry->path);
+            fossil_io_puts(entry->path);
         }
     }
     fossil_sys_memory_free(entries);

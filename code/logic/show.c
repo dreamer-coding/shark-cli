@@ -305,17 +305,17 @@ int fossil_command_show(int help, int all, int long_format,
     int result;
 
     if (help) {
-        printf("Usage: fossil show [options]\n");
-        printf("  -h, --help              Show this help\n");
-        printf("  -a, --all               Include hidden entries\n");
-        printf("  -l, --long              Use detailed output\n");
-        printf("  -r, --recursive         Traverse subdirectories\n");
-        printf("  -t, --time              Sort by modification time\n");
-        printf("  -m, --match REGEX       Filter names using a regular expression\n");
-        printf("  -s, --size SIZE         Filter size (small, medium, large, or bytes)\n");
-        printf("  -T, --type TYPE         Filter by file or dir\n");
-        printf("  -d, --depth DEPTH       Limit recursive traversal depth\n");
-        printf("      --human-readable    Display human-readable sizes\n");
+        fossil_io_printf("Usage: fossil show [options]\n");
+        fossil_io_printf("  -h, --help              Show this help\n");
+        fossil_io_printf("  -a, --all               Include hidden entries\n");
+        fossil_io_printf("  -l, --long              Use detailed output\n");
+        fossil_io_printf("  -r, --recursive         Traverse subdirectories\n");
+        fossil_io_printf("  -t, --time              Sort by modification time\n");
+        fossil_io_printf("  -m, --match REGEX       Filter names using a regular expression\n");
+        fossil_io_printf("  -s, --size SIZE         Filter size (small, medium, large, or bytes)\n");
+        fossil_io_printf("  -T, --type TYPE         Filter by file or dir\n");
+        fossil_io_printf("  -d, --depth DEPTH       Limit recursive traversal depth\n");
+        fossil_io_printf("      --human-readable    Display human-readable sizes\n");
         return 0;
     }
 
@@ -325,7 +325,7 @@ int fossil_command_show(int help, int all, int long_format,
     if (match && *match) {
         regex = fossil_io_regex_compile(match, NULL, &regex_error);
         if (!regex) {
-            fprintf(stderr, "Invalid match regex%s%s\n",
+            fossil_io_fprintf(FOSSIL_STDERR, "Invalid match regex%s%s\n",
                     regex_error ? ": " : "", regex_error ? regex_error : "");
             fossil_io_cstring_free(regex_error);
             return 1;

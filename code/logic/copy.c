@@ -87,7 +87,7 @@ static int fossil_copy_regex_init(fossil_copy_checksum_ctx_t *ctx)
         ctx->exclude_regex = fossil_io_regex_compile(ctx->exclude, options, &error);
         if (!ctx->exclude_regex)
         {
-            fprintf(stderr, "copy: invalid exclude regex: %s\n", error ? error : "compile failed");
+            fossil_io_fprintf(FOSSIL_STDERR, "copy: invalid exclude regex: %s\n", error ? error : "compile failed");
             free(error);
             return 1;
         }
@@ -99,7 +99,7 @@ static int fossil_copy_regex_init(fossil_copy_checksum_ctx_t *ctx)
         ctx->include_regex = fossil_io_regex_compile(ctx->include, options, &error);
         if (!ctx->include_regex)
         {
-            fprintf(stderr, "copy: invalid include regex: %s\n", error ? error : "compile failed");
+            fossil_io_fprintf(FOSSIL_STDERR, "copy: invalid include regex: %s\n", error ? error : "compile failed");
             free(error);
             fossil_io_regex_free(ctx->exclude_regex);
             ctx->exclude_regex = NULL;
@@ -244,16 +244,16 @@ int fossil_command_copy(int help, int recursive, int update,
 {
     if (help)
     {
-        puts("Usage: copy [OPTIONS] SOURCE DESTINATION");
-        puts("  -r, --recursive       Copy directories recursively");
-        puts("  -u, --update          Copy only when the source is newer");
-        puts("  -p, --parents         Preserve parent directory paths");
-        puts("  -c, --checksum        Verify copied file contents");
-        puts("  -P, --progress        Report copy progress");
-        puts("  -i, --interactive     Ask before overwriting");
-        puts("  -f, --force           Overwrite without restrictions");
-        puts("  -x, --exclude PATTERN Exclude matching paths");
-        puts("  -I, --include PATTERN Include matching paths");
+        fossil_io_puts("Usage: copy [OPTIONS] SOURCE DESTINATION");
+        fossil_io_puts("  -r, --recursive       Copy directories recursively");
+        fossil_io_puts("  -u, --update          Copy only when the source is newer");
+        fossil_io_puts("  -p, --parents         Preserve parent directory paths");
+        fossil_io_puts("  -c, --checksum        Verify copied file contents");
+        fossil_io_puts("  -P, --progress        Report copy progress");
+        fossil_io_puts("  -i, --interactive     Ask before overwriting");
+        fossil_io_puts("  -f, --force           Overwrite without restrictions");
+        fossil_io_puts("  -x, --exclude PATTERN Exclude matching paths");
+        fossil_io_puts("  -I, --include PATTERN Include matching paths");
         return 0;
     }
 
@@ -313,7 +313,7 @@ int fossil_command_copy(int help, int recursive, int update,
 
     if (argc_items < 3)
     {
-        fprintf(stderr, "copy: SOURCE and DESTINATION are required\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "copy: SOURCE and DESTINATION are required\n");
         return 1;
     }
 
@@ -346,7 +346,7 @@ int fossil_command_copy(int help, int recursive, int update,
 
     if (operand_count != 2)
     {
-        fprintf(stderr, "copy: SOURCE and DESTINATION are required\n");
+        fossil_io_fprintf(FOSSIL_STDERR, "copy: SOURCE and DESTINATION are required\n");
         return 1;
     }
 
@@ -355,7 +355,7 @@ int fossil_command_copy(int help, int recursive, int update,
 
     if (fossil_io_filesys_stat(operands[0], &source_info) != 0)
     {
-        fprintf(stderr, "copy: cannot stat source '%s'\n", operands[0]);
+        fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot stat source '%s'\n", operands[0]);
         return 1;
     }
 
@@ -372,7 +372,7 @@ int fossil_command_copy(int help, int recursive, int update,
     {
         if (!recursive)
         {
-            fossil_io_fprintf(stderr, "copy: omitting directory {yellow}%s{reset} (use {bold}--recursive{reset})\n", operands[0]);
+            fossil_io_fprintf(FOSSIL_STDERR, "copy: omitting directory {yellow}%s{reset} (use {bold}--recursive{reset})\n", operands[0]);
             return 1;
         }
 
@@ -384,7 +384,7 @@ int fossil_command_copy(int help, int recursive, int update,
             char name[FOSSIL_FILESYS_MAX_PATH];
             if (fossil_io_filesys_basename(operands[0], name, sizeof(name)) != 0)
             {
-                fprintf(stderr, "copy: cannot determine source directory name\n");
+                fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot determine source directory name\n");
                 return 1;
             }
             size_t base_len = fossil_io_cstring_length(destination_path);
@@ -393,7 +393,7 @@ int fossil_command_copy(int help, int recursive, int update,
                                    destination_path[base_len - 1] != FOSSIL_FILESYS_PATHSEP;
             if (base_len + (needs_separator ? 1 : 0) + name_len >= sizeof(destination_path))
             {
-                fprintf(stderr, "copy: destination path is too long\n");
+                fossil_io_fprintf(FOSSIL_STDERR, "copy: destination path is too long\n");
                 return 1;
             }
             if (needs_separator)
@@ -411,7 +411,7 @@ int fossil_command_copy(int help, int recursive, int update,
 
         if (fossil_io_filesys_dir_create(destination_path, true) != 0)
         {
-            fossil_io_fprintf(stderr, "copy: cannot create destination {yellow}%s{reset}\n", destination_path);
+            fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot create destination {yellow}%s{reset}\n", destination_path);
             return 1;
         }
 
@@ -423,7 +423,7 @@ int fossil_command_copy(int help, int recursive, int update,
             char source_root[FOSSIL_FILESYS_MAX_PATH];
             if (fossil_io_filesys_abspath(operands[0], source_root, sizeof(source_root)) != 0)
             {
-                fprintf(stderr, "copy: cannot resolve source directory\n");
+                fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot resolve source directory\n");
                 return 1;
             }
             ctx.source_root = source_root;
@@ -445,7 +445,7 @@ int fossil_command_copy(int help, int recursive, int update,
 
         if (copy_result != 0)
         {
-            fossil_io_fprintf(stderr, "copy: cannot copy directory {yellow}%s{reset} to {yellow}%s{reset}\n",
+            fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot copy directory {yellow}%s{reset} to {yellow}%s{reset}\n",
                               operands[0], destination_path);
             return 1;
         }
@@ -457,7 +457,7 @@ int fossil_command_copy(int help, int recursive, int update,
             char source_root[FOSSIL_FILESYS_MAX_PATH];
             if (fossil_io_filesys_abspath(operands[0], source_root, sizeof(source_root)) != 0)
             {
-                fprintf(stderr, "copy: cannot resolve source directory for checksum\n");
+                fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot resolve source directory for checksum\n");
                 return 1;
             }
             ctx.source_root = source_root;
@@ -467,7 +467,7 @@ int fossil_command_copy(int help, int recursive, int update,
             ctx.include = include;
             if (fossil_io_filesys_dir_walk(operands[0], fossil_copy_verify_entry, &ctx) != 0 || ctx.failed)
             {
-                fprintf(stderr, "copy: directory checksum verification failed\n");
+                fossil_io_fprintf(FOSSIL_STDERR, "copy: directory checksum verification failed\n");
                 return 1;
             }
         }
@@ -488,7 +488,7 @@ int fossil_command_copy(int help, int recursive, int update,
 
     if (fossil_io_filesys_copy(operands[0], operands[1], true) != 0)
     {
-        fprintf(stderr, "copy: cannot copy '%s' to '%s'\n", operands[0], operands[1]);
+        fossil_io_fprintf(FOSSIL_STDERR, "copy: cannot copy '%s' to '%s'\n", operands[0], operands[1]);
         return 1;
     }
 
@@ -500,7 +500,7 @@ int fossil_command_copy(int help, int recursive, int update,
             fossil_io_filesys_file_hash(operands[1], destination_hash, sizeof(destination_hash), "sha256") != 0 ||
             memcmp(source_hash, destination_hash, sizeof(source_hash)) != 0)
         {
-            fprintf(stderr, "copy: checksum verification failed\n");
+            fossil_io_fprintf(FOSSIL_STDERR, "copy: checksum verification failed\n");
             return 1;
         }
     }
