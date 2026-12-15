@@ -107,20 +107,20 @@ int fossil_command_swap(int help, int force, int interactive,
         fossil_io_printf("  {cyan}-a{reset}  prefer an atomic exchange where supported\n");
         fossil_io_printf("  {cyan}-t{reset}  temporary directory\n");
         fossil_io_printf("  {cyan}-n{reset}  reject temporary storage on another device\n");
-        return 0;
+        return fossil_io_code("system.ok");
     }
 
     const char *a = getenv("FOSSIL_SWAP_SOURCE");
     const char *b = getenv("FOSSIL_SWAP_DEST");
     if (!a || !*a || !b || !*b) {
         fossil_io_printf("{red}swap:{reset} source and destination operands are required\n");
-        return 2;
+        return fossil_io_code("config.missing");
     }
     if (fossil_io_cstring_equals(a, b))
-        return 0;
+        return fossil_io_code("system.ok");
     if (!fossil_swap_exists(a) || !fossil_swap_exists(b)) {
         fossil_io_printf("{red}swap:{reset} both operands must exist\n");
-        return 1;
+        return fossil_io_code("fs.not_found");
     }
 
     if (interactive && !force) {
@@ -129,24 +129,24 @@ int fossil_command_swap(int help, int force, int interactive,
         if (!fgets(answer, sizeof(answer), stdin) ||
             (answer[0] != 'y' && answer[0] != 'Y')) {
             fossil_io_printf("{yellow}swap:{reset} cancelled\n");
-            return 0;
+            return fossil_io_code("user.cancelled");
         }
     }
 
     const char *base = temp && *temp ? temp : ".";
     if (fossil_swap_mkdir_p(base) == 0) {
         fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary directory '%s'\n", base);
-        return 1;
+        return fossil_io_code("fs.path");
     }
 
 #ifdef __linux__
     if (atomic) {
         if (fossil_io_filesys_swap(a, b) == 0)
-            return 0;
+            return fossil_io_code("system.ok");
     }
 #else
     if (atomic && fossil_io_filesys_swap(a, b) == 0)
-        return 0;
+        return fossil_io_code("system.ok");
 #endif
 
     char stamp[32];
@@ -155,7 +155,7 @@ int fossil_command_swap(int help, int force, int interactive,
     if (!work || fossil_swap_mkdir_p(work) == 0) {
         fossil_io_cstring_free(work);
         fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary workspace\n");
-        return 1;
+        return fossil_io_code("fs.filesystem");
     }
 
     char *tmp_a = fossil_swap_join(work, "operand-a");
@@ -165,7 +165,7 @@ int fossil_command_swap(int help, int force, int interactive,
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
         fossil_io_fprintf(FOSSIL_STDERR, "swap: out of memory\n");
-        return 1;
+        return fossil_io_code("memory.alloc");
     }
 
     if (no_cross_device) {
@@ -177,7 +177,7 @@ int fossil_command_swap(int help, int force, int interactive,
             fossil_io_cstring_free(tmp_a);
             fossil_io_cstring_free(tmp_b);
             fossil_io_cstring_free(work);
-            return 1;
+            return fossil_io_code("fs.filesystem");
         }
     }
 
@@ -187,7 +187,7 @@ int fossil_command_swap(int help, int force, int interactive,
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
         fossil_io_cstring_free(work);
-        return 1;
+        return fossil_io_code("fs.filesystem");
     }
 
     if (!fossil_swap_move(b, tmp_b)) {
@@ -197,7 +197,7 @@ int fossil_command_swap(int help, int force, int interactive,
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
         fossil_io_cstring_free(work);
-        return 1;
+        return fossil_io_code("fs.filesystem");
     }
 
     if (backup) {
@@ -225,12 +225,12 @@ int fossil_command_swap(int help, int force, int interactive,
         fossil_io_cstring_free(tmp_a);
         fossil_io_cstring_free(tmp_b);
         fossil_io_cstring_free(work);
-        return 1;
+        return fossil_io_code("fs.filesystem");
     }
 
     fossil_swap_remove_tree(work);
     fossil_io_cstring_free(tmp_a);
     fossil_io_cstring_free(tmp_b);
     fossil_io_cstring_free(work);
-    return 0;
+    return fossil_io_code("system.ok");
 }

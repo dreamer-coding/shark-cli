@@ -12,7 +12,6 @@
  * -----------------------------------------------------------------------------
  */
 #include "fossil/code/undo.h"
-#include "fossil/io/cstring.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -21,23 +20,32 @@
 /* Use the filesystem abstraction for cross-platform file operations. */
 static int undo_copy_file(const char *source, const char *destination)
 {
-    if (!source || !destination)
-        return -1;
+    int result;
 
-    return fossil_io_filesys_copy(source, destination, false);
+    if (!source || !destination)
+        return fossil_io_code("fs.path");
+
+    result = fossil_io_filesys_copy(source, destination, false);
+    return result == 0 ? fossil_io_code("system.ok")
+                       : fossil_io_code("fs.filesystem");
 }
 
 static int undo_move_file(const char *source, const char *destination)
 {
-    if (!source || !destination)
-        return -1;
+    int result;
 
-    return fossil_io_filesys_move(source, destination);
+    if (!source || !destination)
+        return fossil_io_code("fs.path");
+
+    result = fossil_io_filesys_move(source, destination);
+    return result == 0 ? fossil_io_code("system.ok")
+                       : fossil_io_code("fs.filesystem");
 }
 
 static void undo_trim(char *text)
 {
-    fossil_io_cstring_trim(text);
+    if (text)
+        fossil_io_cstring_trim(text);
 }
 
 static const char *undo_log_path(void)
@@ -62,10 +70,10 @@ static int undo_read_line(fossil_io_filesys_file_t *file, char *line,
 {
     size_t length = 0;
     char ch;
-    size_t read_count;
+    size_t read_count = 0;
 
     if (!file || !line || capacity < 2)
-        return -1;
+        return fossil_io_code("fs.path");
 
     while ((read_count = fossil_io_filesys_file_read(file, &ch, 1, 1)) == 1) {
         if (ch == '\n')
@@ -75,7 +83,7 @@ static int undo_read_line(fossil_io_filesys_file_t *file, char *line,
                    fossil_io_filesys_file_read(file, &ch, 1, 1) == 1)
                 ;
             line[0] = '\0';
-            return -1;
+            return fossil_io_code("io.buffer");
         }
         line[length++] = ch;
     }
@@ -83,7 +91,7 @@ static int undo_read_line(fossil_io_filesys_file_t *file, char *line,
     if (read_count != 1 && length == 0)
         return 0;
     line[length] = '\0';
-    return 1;
+    return fossil_io_code("system.ok");
 }
 
 static int undo_confirm(void)
@@ -111,7 +119,7 @@ static int undo_apply_line(char *line)
 
     undo_trim(line);
     if (!line[0] || line[0] == '#')
-        return 0;
+        return fossil_io_code("system.ok");
 
     separator = strpbrk(line, "|\t");
     if (separator) {
@@ -155,20 +163,27 @@ static int undo_apply_line(char *line)
     if (fossil_io_cstring_equals(operation, "CREATE") ||
         fossil_io_cstring_equals(operation, "NEW") ||
         (fossil_io_cstring_equals(operation, "WRITE") && !b)) {
+        int result;
+
         if (!a)
-            return -1;
-        return fossil_io_filesys_remove(a, false) == 0 ? 0 : -1;
+            return fossil_io_code("parse.missing_token");
+        result = fossil_io_filesys_remove(a, false);
+        return result == 0 ? fossil_io_code("system.ok")
+                           : fossil_io_code("fs.filesystem");
     }
 
     if ((fossil_io_cstring_equals(operation, "DELETE") && b) ||
-        (fossil_io_cstring_equals(operation, "RESTORE") && b))
+        (fossil_io_cstring_equals(operation, "RESTORE") && b)) {
+        if (!a)
+            return fossil_io_code("parse.missing_token");
         return undo_copy_file(a, b);
+    }
 
     if (fossil_io_cstring_equals(operation, "MOVE") ||
         fossil_io_cstring_equals(operation, "RENAME") ||
         fossil_io_cstring_equals(operation, "MV")) {
         if (!a || !b)
-            return -1;
+            return fossil_io_code("parse.missing_token");
         /* Log format in this command is source/destination, so reverse it. */
         return undo_move_file(b, a);
     }
@@ -176,15 +191,19 @@ static int undo_apply_line(char *line)
     if (fossil_io_cstring_equals(operation, "COPY") ||
         fossil_io_cstring_equals(operation, "CP") ||
         (fossil_io_cstring_equals(operation, "WRITE") && b)) {
+        int result;
+
         if (!a || !b)
-            return -1;
+            return fossil_io_code("parse.missing_token");
         /* Source and destination are recorded; undo COPY removes the copy. */
         if (fossil_io_cstring_equals(operation, "WRITE"))
             return undo_copy_file(a, b);
-        return fossil_io_filesys_remove(b, false) == 0 ? 0 : -1;
+        result = fossil_io_filesys_remove(b, false);
+        return result == 0 ? fossil_io_code("system.ok")
+                           : fossil_io_code("fs.filesystem");
     }
 
-    return -1;
+    return fossil_io_code("parse.invalid");
 }
 
 /**
