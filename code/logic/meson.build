@@ -1,7 +1,16 @@
 subdir('fossil')
 
-app_lib = static_library('shark-cliode',
-    files('app.c', 'magic.c'),
+app_lib = static_library('shark-code',
+    files(
+        # main logic source
+        'app.c', 'magic.c',
+    
+        # command logic source
+        'archive.c', 'compare.c', 'copy.c', 'create.c', 'delete.c',
+        'dequeue.c', 'echo.c', 'help.c', 'introspect.c', 'merge.c',
+        'move.c', 'remove.c', 'rename.c', 'rewrite.c', 'search.c',
+        'show.c', 'splite.c', 'swap.c', 'undo.c'
+    ),
     install: true,
     dependencies: [code_deps],
     include_directories: dir)
