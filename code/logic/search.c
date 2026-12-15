@@ -11,7 +11,7 @@
  * Copyright (C) 2024 Fossil Logic. All rights reserved.
  * -----------------------------------------------------------------------------
  */
-#include "fossil/code/app.h"
+#include "fossil/code/search.h"
 
 #include <ctype.h>
 #include <dirent.h>

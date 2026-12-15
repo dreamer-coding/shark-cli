@@ -11,7 +11,7 @@
  * Copyright (C) 2024 Fossil Logic. All rights reserved.
  * -----------------------------------------------------------------------------
  */
-#include "fossil/code/app.h"
+#include "fossil/code/delete.h"
 
 /**
  * @brief Delete files or directories while keeping safety behavior enabled by default.
