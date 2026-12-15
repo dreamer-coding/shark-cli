@@ -34,38 +34,20 @@ static int fossil_search_tolower(int c)
 static int fossil_search_name_match(const char *text, const char *pattern,
                                     int ignore_case)
 {
+    fossil_io_regex_t *regex;
+    const char *options[] = { "icase", NULL };
+
     if (!text || !pattern)
         return 0;
-
-    while (*text && *pattern) {
-        char tc = ignore_case ? (char)fossil_search_tolower(*text) : *text;
-        char pc = ignore_case ? (char)fossil_search_tolower(*pattern) : *pattern;
-
-        if (pc == '*') {
-            ++pattern;
-            if (!*pattern)
-                return 1;
-            while (*text) {
-                if (fossil_search_name_match(text, pattern, ignore_case))
-                    return 1;
-                ++text;
-            }
-            return fossil_search_name_match(text, pattern, ignore_case);
-        }
-        if (pc == '?') {
-            ++text;
-            ++pattern;
-        } else {
-            if (tc != pc)
-                return 0;
-            ++text;
-            ++pattern;
-        }
+    regex = fossil_io_regex_compile(pattern,
+                                    ignore_case ? options : NULL, NULL);
+    if (!regex)
+        return 0;
+    {
+        int matched = fossil_io_regex_match(regex, text, NULL) > 0;
+        fossil_io_regex_free(regex);
+        return matched;
     }
-
-    while (*pattern == '*')
-        ++pattern;
-    return *text == '\0' && *pattern == '\0';
 }
 
 static unsigned long long fossil_search_parse_size(const char *spec,
@@ -142,75 +124,58 @@ static int fossil_search_content_match(const char *path,
                                        int ignore_case)
 {
     fossil_io_filesys_file_t file;
+    fossil_io_regex_t *regex;
     char *buffer;
-    char *lower_needle = NULL;
-    size_t needle_length;
-    size_t carry = 0;
-    size_t i;
-    int matched = 0;
+    size_t length = 0;
+    size_t capacity = 4096;
+    int result = 0;
+    const char *options[] = { "icase", NULL };
 
     if (!needle || !*needle)
         return 1;
-    needle_length = fossil_io_cstring_length(needle);
-    if (needle_length > SIZE_MAX - 4097)
+    regex = fossil_io_regex_compile(needle,
+                                    ignore_case ? options : NULL, NULL);
+    if (!regex)
         return 0;
-    buffer = (char *)fossil_sys_memory_alloc(4096 + needle_length);
-    if (!buffer)
+    buffer = (char *)fossil_sys_memory_alloc(capacity + 1);
+    if (!buffer) {
+        fossil_io_regex_free(regex);
         return 0;
-    if (ignore_case) {
-        lower_needle = (char *)fossil_sys_memory_alloc(needle_length);
-        if (!lower_needle) {
-            fossil_sys_memory_free(buffer);
-            return 0;
-        }
-        for (i = 0; i < needle_length; ++i)
-            lower_needle[i] = (char)fossil_search_tolower(needle[i]);
     }
 
     memset(&file, 0, sizeof(file));
     if (fossil_io_filesys_file_open(&file, path, "rb") != 0) {
-        fossil_sys_memory_free(lower_needle);
         fossil_sys_memory_free(buffer);
+        fossil_io_regex_free(regex);
         return 0;
     }
     for (;;) {
-        size_t bytes = fossil_io_filesys_file_read(&file, buffer + carry, 1,
-                                                    4096);
-        size_t total = carry + bytes;
-        size_t pos;
-
-        if (ignore_case) {
-            for (i = carry; i < total; ++i)
-                buffer[i] = (char)fossil_search_tolower(buffer[i]);
-        }
-        for (pos = 0; pos + needle_length <= total; ++pos) {
-            size_t j;
-            for (j = 0; j < needle_length; ++j) {
-                char candidate = ignore_case
-                    ? buffer[pos + j]
-                    : buffer[pos + j];
-                char wanted = ignore_case ? lower_needle[j] : needle[j];
-                if (!ignore_case)
-                    candidate = buffer[pos + j];
-                if (candidate != wanted)
-                    break;
-            }
-            if (j == needle_length) {
-                matched = 1;
+        size_t bytes;
+        if (capacity - length < 4096) {
+            size_t new_capacity;
+            char *larger;
+            if (capacity > SIZE_MAX / 2)
                 break;
-            }
+            new_capacity = capacity * 2;
+            larger = (char *)fossil_sys_memory_realloc(buffer,
+                                                        new_capacity + 1);
+            if (!larger)
+                break;
+            buffer = larger;
+            capacity = new_capacity;
         }
-        if (matched || bytes < 4096)
+        bytes = fossil_io_filesys_file_read(&file, buffer + length, 1, 4096);
+        length += bytes;
+        if (bytes < 4096)
             break;
-        carry = needle_length > 1 ? needle_length - 1 : 0;
-        if (carry > total)
-            carry = total;
-        memmove(buffer, buffer + total - carry, carry);
     }
     fossil_io_filesys_file_close(&file);
-    fossil_sys_memory_free(lower_needle);
+    buffer[length] = '\0';
+    result = fossil_io_regex_match(regex, buffer, NULL) > 0;
+
     fossil_sys_memory_free(buffer);
-    return matched;
+    fossil_io_regex_free(regex);
+    return result;
 }
 
 static void fossil_search_directory(const char *directory,

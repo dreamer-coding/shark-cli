@@ -12,11 +12,11 @@
  * -----------------------------------------------------------------------------
  */
 #include "fossil/code/move.h"
+#include "fossil/io/regex.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 
 #ifdef _WIN32
 #define FOSSIL_FILESYS_PATHSEP '\\'
@@ -38,25 +38,21 @@ static void fossil_move_memory_free(void *ptr)
 
 static int fossil_move_match(const char *pattern, const char *text)
 {
-    if (!pattern || !*pattern) return 0;
-    if (fossil_io_cstring_contains(text, pattern) ||
-        fossil_io_cstring_contains(pattern, text)) return 1;
+    static const char *options[] = { "icase", NULL };
+    fossil_io_regex_t *regex;
+    fossil_io_regex_match_t *match = NULL;
+    char *error = NULL;
+    int result;
 
-    while (*pattern) {
-        if (*pattern == '*') {
-            while (pattern[1] == '*') ++pattern;
-            if (!pattern[1]) return 1;
-            for (; *text; ++text)
-                if (fossil_move_match(pattern + 1, text)) return 1;
-            return fossil_move_match(pattern + 1, text);
-        }
-        if (*pattern != '?' && tolower((unsigned char)*pattern) !=
-                               tolower((unsigned char)*text)) return 0;
-        ++pattern;
-        if (!*text) return 0;
-        ++text;
-    }
-    return *text == '\0';
+    if (!pattern || !*pattern || !text) return 0;
+    regex = fossil_io_regex_compile(pattern, options, &error);
+    fossil_move_memory_free(error);
+    if (!regex) return 0;
+
+    result = fossil_io_regex_match(regex, text, &match);
+    fossil_io_regex_match_free(match);
+    fossil_io_regex_free(regex);
+    return result > 0;
 }
 
 static int fossil_move_exists(const char *path)

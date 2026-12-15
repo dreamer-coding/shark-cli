@@ -49,33 +49,17 @@ static int show_is_hidden(const char *name)
     return name[0] == '.';
 }
 
-static int show_glob_match(const char *pattern, const char *text)
+static int show_regex_match(const fossil_io_regex_t *regex, const char *text)
 {
-    if (!pattern || !*pattern)
+    fossil_io_regex_match_t *match = NULL;
+    int result;
+
+    if (!regex)
         return 1;
 
-    for (; *pattern; ++pattern) {
-        if (*pattern == '*') {
-            while (pattern[1] == '*')
-                ++pattern;
-            if (!pattern[1])
-                return 1;
-            while (*text) {
-                if (show_glob_match(pattern + 1, text))
-                    return 1;
-                ++text;
-            }
-            return show_glob_match(pattern + 1, text);
-        }
-        if (*pattern == '?') {
-            if (!*text)
-                return 0;
-        } else if (*pattern != *text) {
-            return 0;
-        }
-        ++text;
-    }
-    return *text == '\0';
+    result = fossil_io_regex_match(regex, text, &match);
+    fossil_io_regex_match_free(match);
+    return result > 0;
 }
 
 static char *show_join_path(const char *a, const char *b)
@@ -183,7 +167,7 @@ static int show_name_compare(const void *left, const void *right)
 
 static int show_scan_dir(const char *dir, int all, int long_format,
                          int human_readable, int recursive, int time,
-                         const char *match, const char *size, const char *type,
+                         const fossil_io_regex_t *regex, const char *size, const char *type,
                          int depth, int current_depth)
 {
     show_entry *entries = NULL;
@@ -226,7 +210,7 @@ static int show_scan_dir(const char *dir, int all, int long_format,
             continue;
         if (!all && show_is_hidden(name))
             continue;
-        if (!show_glob_match(match, name) ||
+        if (!show_regex_match(regex, name) ||
             !show_type_allowed(is_dir, name, type) ||
             !show_size_allowed((long long)objects[i].size, size))
             continue;
@@ -300,7 +284,7 @@ static int show_scan_dir(const char *dir, int all, int long_format,
         for (i = 0; i < count; ++i) {
             if (entries[i].is_dir)
                 show_scan_dir(entries[i].path, all, long_format, human_readable,
-                              recursive, time, match, size, type, depth,
+                              recursive, time, regex, size, type, depth,
                               current_depth + 1);
         }
     }
@@ -316,6 +300,10 @@ int fossil_command_show(int help, int all, int long_format,
                         int human_readable, int recursive, int time, const char *match,
                         const char *size, const char *type, int depth)
 {
+    fossil_io_regex_t *regex = NULL;
+    char *regex_error = NULL;
+    int result;
+
     if (help) {
         printf("Usage: fossil show [options]\n");
         printf("  -h, --help              Show this help\n");
@@ -323,7 +311,7 @@ int fossil_command_show(int help, int all, int long_format,
         printf("  -l, --long              Use detailed output\n");
         printf("  -r, --recursive         Traverse subdirectories\n");
         printf("  -t, --time              Sort by modification time\n");
-        printf("  -m, --match PATTERN     Filter names (supports * and ?)\n");
+        printf("  -m, --match REGEX       Filter names using a regular expression\n");
         printf("  -s, --size SIZE         Filter size (small, medium, large, or bytes)\n");
         printf("  -T, --type TYPE         Filter by file or dir\n");
         printf("  -d, --depth DEPTH       Limit recursive traversal depth\n");
@@ -334,6 +322,18 @@ int fossil_command_show(int help, int all, int long_format,
     if (depth < 0)
         depth = SHOW_MAX_DEPTH;
 
-    return show_scan_dir(".", all, long_format, human_readable, recursive,
-                         time, match, size, type, depth, 0);
+    if (match && *match) {
+        regex = fossil_io_regex_compile(match, NULL, &regex_error);
+        if (!regex) {
+            fprintf(stderr, "Invalid match regex%s%s\n",
+                    regex_error ? ": " : "", regex_error ? regex_error : "");
+            fossil_io_cstring_free(regex_error);
+            return 1;
+        }
+    }
+
+    result = show_scan_dir(".", all, long_format, human_readable, recursive,
+                           time, regex, size, type, depth, 0);
+    fossil_io_regex_free(regex);
+    return result;
 }

@@ -20,58 +20,39 @@ typedef struct
     size_t source_root_len;
     const char *exclude;
     const char *include;
+    fossil_io_regex_t *exclude_regex;
+    fossil_io_regex_t *include_regex;
     int failed;
 } fossil_copy_checksum_ctx_t;
 
-/* A small glob matcher: '*' matches any sequence (including separators) and
-   '?' matches one character. Patterns may match either a relative path or a
-   basename. */
-static int fossil_copy_glob_match(const char *pattern, const char *text)
+static int fossil_copy_regex_matches(fossil_io_regex_t *regex, const char *text,
+                                     fossil_copy_checksum_ctx_t *ctx)
 {
-    const char *star = NULL;
-    const char *retry = NULL;
-    while (*text)
-    {
-        if (*pattern == '?' || *pattern == *text)
-        {
-            ++pattern;
-            ++text;
-        }
-        else if (*pattern == '*')
-        {
-            star = pattern++;
-            retry = text;
-        }
-        else if (star)
-        {
-            pattern = star + 1;
-            text = ++retry;
-        }
-        else
-            return 0;
-    }
-    while (*pattern == '*')
-        ++pattern;
-    return *pattern == '\0';
+    if (!regex)
+        return 0;
+    int result = fossil_io_regex_match(regex, text, NULL);
+    if (result < 0 && ctx)
+        ctx->failed = 1;
+    return result > 0;
 }
 
-static int fossil_copy_pattern_matches(const char *pattern, const char *relative,
-                                       int include_pattern)
+static int fossil_copy_pattern_matches(fossil_io_regex_t *regex,
+                                       const char *relative,
+                                       fossil_copy_checksum_ctx_t *ctx)
 {
-    if (!pattern || !*pattern)
+    if (!regex)
         return 0;
-    if (fossil_copy_glob_match(pattern, relative))
+    if (fossil_copy_regex_matches(regex, relative, ctx))
         return 1;
 
     const char *basename = relative;
     for (const char *p = relative; *p; ++p)
         if (*p == '/' || *p == '\\')
             basename = p + 1;
-    if (basename != relative && fossil_copy_glob_match(pattern, basename))
+    if (basename != relative && fossil_copy_regex_matches(regex, basename, ctx))
         return 1;
 
-    /* A matched include directory includes its descendants; a matched
-       excluded directory excludes its descendants. */
+    /* A regex matching a directory prefix also applies to its descendants. */
     for (const char *p = relative; *p; ++p)
         if (*p == '/' || *p == '\\')
         {
@@ -81,20 +62,60 @@ static int fossil_copy_pattern_matches(const char *pattern, const char *relative
             {
                 memcpy(prefix, relative, length);
                 prefix[length] = '\0';
-                if (fossil_copy_glob_match(pattern, prefix))
-                    return include_pattern ? 1 : 1;
+                if (fossil_copy_regex_matches(regex, prefix, ctx))
+                    return 1;
             }
         }
     return 0;
 }
 
-static int fossil_copy_path_selected(const char *relative, const char *exclude,
-                                     const char *include)
+static int fossil_copy_path_selected(const char *relative,
+                                     fossil_copy_checksum_ctx_t *ctx)
 {
-    if (fossil_copy_pattern_matches(exclude, relative, 0))
+    if (fossil_copy_pattern_matches(ctx->exclude_regex, relative, ctx))
         return 0;
-    return !include || !*include ||
-           fossil_copy_pattern_matches(include, relative, 1);
+    return !ctx->include_regex ||
+           fossil_copy_pattern_matches(ctx->include_regex, relative, ctx);
+}
+
+static int fossil_copy_regex_init(fossil_copy_checksum_ctx_t *ctx)
+{
+    const char **options = NULL;
+    char *error = NULL;
+    if (ctx->exclude && *ctx->exclude)
+    {
+        ctx->exclude_regex = fossil_io_regex_compile(ctx->exclude, options, &error);
+        if (!ctx->exclude_regex)
+        {
+            fprintf(stderr, "copy: invalid exclude regex: %s\n", error ? error : "compile failed");
+            free(error);
+            return 1;
+        }
+        free(error);
+        error = NULL;
+    }
+    if (ctx->include && *ctx->include)
+    {
+        ctx->include_regex = fossil_io_regex_compile(ctx->include, options, &error);
+        if (!ctx->include_regex)
+        {
+            fprintf(stderr, "copy: invalid include regex: %s\n", error ? error : "compile failed");
+            free(error);
+            fossil_io_regex_free(ctx->exclude_regex);
+            ctx->exclude_regex = NULL;
+            return 1;
+        }
+        free(error);
+    }
+    return 0;
+}
+
+static void fossil_copy_regex_destroy(fossil_copy_checksum_ctx_t *ctx)
+{
+    fossil_io_regex_free(ctx->exclude_regex);
+    fossil_io_regex_free(ctx->include_regex);
+    ctx->exclude_regex = NULL;
+    ctx->include_regex = NULL;
 }
 
 static int fossil_copy_filtered_entry(const fossil_io_filesys_obj_t *entry,
@@ -118,7 +139,7 @@ static int fossil_copy_filtered_entry(const fossil_io_filesys_obj_t *entry,
         ++relative;
 
     if (entry->type != FOSSIL_FILESYS_TYPE_FILE ||
-        !fossil_copy_path_selected(relative, ctx->exclude, ctx->include))
+        !fossil_copy_path_selected(relative, ctx))
         return 0;
 
     char destination[FOSSIL_FILESYS_MAX_PATH];
@@ -179,7 +200,7 @@ static int fossil_copy_verify_entry(const fossil_io_filesys_obj_t *entry, void *
     while (*relative == FOSSIL_FILESYS_PATHSEP)
         ++relative;
 
-    if (!fossil_copy_path_selected(relative, ctx->exclude, ctx->include))
+    if (!fossil_copy_path_selected(relative, ctx))
         return 0;
 
     char destination[FOSSIL_FILESYS_MAX_PATH];
@@ -410,10 +431,13 @@ int fossil_command_copy(int help, int recursive, int update,
             ctx.source_root_len = fossil_io_cstring_length(source_root);
             ctx.exclude = exclude;
             ctx.include = include;
+            if (fossil_copy_regex_init(&ctx) != 0)
+                return 1;
             copy_result = fossil_io_filesys_dir_walk(operands[0],
                                                       fossil_copy_filtered_entry, &ctx);
             if (ctx.failed)
                 copy_result = 1;
+            fossil_copy_regex_destroy(&ctx);
         }
         else
             copy_result = fossil_io_filesys_dir_merge(operands[0], destination_path,

@@ -150,40 +150,46 @@ static int delete_confirm(const char *path, int force, int interactive)
     return answer[0] == 'y' || answer[0] == 'Y';
 }
 
-static int delete_shred_file(const char *path)
+static int delete_shred_file(const char *path, int pass_count)
 {
     fossil_io_filesys_file_t file;
     fossil_io_filesys_obj_t obj;
     unsigned char buffer[4096];
-    size_t remaining;
     size_t i;
+    int pass;
+
+    if (pass_count < 1)
+        pass_count = 1;
     if (fossil_io_filesys_stat(path, &obj) != 0 ||
         fossil_io_filesys_file_open(&file, path, "r+b") != 0)
         return -1;
-    remaining = obj.size;
-    for (i = 0; i < sizeof(buffer); ++i)
-        buffer[i] = 0;
-    while (remaining) {
-        size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
-        if (fossil_io_filesys_file_write(&file, buffer, 1, count) != count) {
+
+    for (pass = 0; pass < pass_count; ++pass) {
+        size_t remaining = obj.size;
+
+        for (i = 0; i < sizeof(buffer); ++i) {
+            if (pass == 0)
+                buffer[i] = 0;
+            else if (pass == 1)
+                buffer[i] = (unsigned char)i;
+            else
+                buffer[i] = 0xff;
+        }
+
+        if (fossil_io_filesys_file_seek(&file, 0, SEEK_SET) != 0) {
             fossil_io_filesys_file_close(&file);
             return -1;
         }
-        remaining -= count;
-    }
-    for (i = 0; i < sizeof(buffer); ++i)
-        buffer[i] = (unsigned char)i;
-    if (fossil_io_filesys_file_seek(&file, 0, SEEK_SET) != 0)
-        return fossil_io_filesys_file_close(&file) == 0 ? -1 : -1;
-    remaining = obj.size;
-    while (remaining) {
-        size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
-        if (fossil_io_filesys_file_write(&file, buffer, 1, count) != count) {
-            fossil_io_filesys_file_close(&file);
-            return -1;
+        while (remaining) {
+            size_t count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+            if (fossil_io_filesys_file_write(&file, buffer, 1, count) != count) {
+                fossil_io_filesys_file_close(&file);
+                return -1;
+            }
+            remaining -= count;
         }
-        remaining -= count;
     }
+
     if (fossil_io_filesys_file_flush(&file) != 0) {
         fossil_io_filesys_file_close(&file);
         return -1;
@@ -275,7 +281,7 @@ static int delete_path(const char *path, int recursive, int force, int interacti
     if (!delete_confirm(path, force, interactive))
         return 0;
     if (wipe || shred) {
-        if (delete_shred_file(path) != 0)
+        if (delete_shred_file(path, shred ? 3 : 1) != 0)
             return -1;
     }
     (void)wipe;

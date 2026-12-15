@@ -13,6 +13,31 @@
  */
 #include "fossil/code/remove.h"
 #include <errno.h>
+#include <stdlib.h>
+
+static int fossil_remove_parse_size(const char *size, unsigned long long *value)
+{
+    char *end = NULL;
+
+    if (size == NULL || size[0] == '\0') {
+        return 0;
+    }
+
+    /* Accept only an unsigned decimal size.  This prevents strings such
+     * as "+10", "-1", and "10junk" from being silently accepted. */
+    if (size[0] < '0' || size[0] > '9') {
+        return 0;
+    }
+
+    errno = 0;
+    *value = strtoull(size, &end, 10);
+
+    if (errno == ERANGE || end == NULL || *end != '\0') {
+        return 0;
+    }
+
+    return 1;
+}
 
 /**
  * @brief Remove files or directories from the workspace.

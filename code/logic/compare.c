@@ -148,6 +148,10 @@ static int fossil_compare_directory(ccstring left, ccstring right,
                                     int *different, int *compared,
                                     int *missing)
 {
+    if (summary) {
+        printf("summary: comparing %s and %s\n", left, right);
+    }
+
 #ifdef _WIN32
     char pattern[4096];
     struct _finddata_t info;
@@ -313,19 +317,87 @@ int fossil_command_compare(int help, int recursive,
         return 0;
     }
 
-    /* Arguments are supplied by the application argument parser. */
+#if defined(__GNUC__) && !defined(_WIN32)
+    extern int fossil_app_argc __attribute__((weak));
+    extern char **fossil_app_argv __attribute__((weak));
+#define FOSSIL_COMPARE_HAS_APP_ARGS (&fossil_app_argc != NULL && &fossil_app_argv != NULL)
+#else
+    extern int __argc;
+    extern char **__argv;
+#define FOSSIL_COMPARE_HAS_APP_ARGS (__argc >= 0 && __argv != NULL)
+#endif
+
+    int app_argc;
+    char **app_argv;
+
+#if defined(__GNUC__) && !defined(_WIN32)
+    if (!FOSSIL_COMPARE_HAS_APP_ARGS) {
+        printf("compare: usage error: file or directory operands are required\n");
+        return 1;
+    }
+    app_argc = fossil_app_argc;
+    app_argv = fossil_app_argv;
+#else
+    app_argc = __argc;
+    app_argv = __argv;
+#endif
+
     const char *left = NULL;
     const char *right = NULL;
-    /* Fossil's app API normally exposes the current argument vector. */
-    extern char **environ;
 
-    printf("compare: usage error: file or directory operands are required\n");
-    (void)left;
-    (void)right;
-    (void)recursive;
-    (void)ignore_case;
-    (void)summary;
-    (void)brief;
-    (void)environ;
-    return 1;
+    for (int i = 1; i < app_argc; ++i) {
+        const char *arg = app_argv[i];
+        if (!arg)
+            continue;
+        if (arg[0] == '-')
+            continue;
+        if (!left)
+            left = arg;
+        else if (!right)
+            right = arg;
+    }
+
+    if (!left || !right) {
+        printf("compare: usage error: file or directory operands are required\n");
+        return 1;
+    }
+
+    if (summary) {
+        printf("summary: comparing %s and %s\n", left, right);
+    }
+
+    int different = 0;
+    int compared = 0;
+    int missing = 0;
+
+    if (fossil_compare_is_directory(left) || fossil_compare_is_directory(right)) {
+        if (!fossil_compare_is_directory(left) || !fossil_compare_is_directory(right)) {
+            if (!brief)
+                printf("only in %s: %s\n",
+                       fossil_compare_is_directory(left) ? left : right,
+                       fossil_compare_is_directory(left) ? right : left);
+            return 1;
+        }
+
+        int result = fossil_compare_directory(left, right, recursive, ignore_case,
+                                              summary, brief, &different,
+                                              &compared, &missing);
+        if (result < 0)
+            return result;
+    } else {
+        ++compared;
+        size_t line = 0;
+        int result = fossil_compare_files(left, right, ignore_case, brief, &line);
+        if (result < 0)
+            return result;
+        if (result > 0)
+            ++different;
+    }
+
+    if (summary) {
+        printf("summary: %d compared, %d different, %d missing\n",
+               compared, different, missing);
+    }
+
+    return different > 0 ? 1 : 0;
 }
