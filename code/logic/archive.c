@@ -1,0 +1,206 @@
+/*
+ * -----------------------------------------------------------------------------
+ * Project: Fossil Logic
+ *
+ * This file is part of the Fossil Logic project, which aims to develop high-
+ * performance, cross-platform applications and libraries. The code contained
+ * herein is subject to the terms and conditions defined in the project license.
+ *
+ * Author: Michael Gene Brockus (Dreamer)
+ *
+ * Copyright (C) 2024 Fossil Logic. All rights reserved.
+ * -----------------------------------------------------------------------------
+ */
+#include "fossil/code/app.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifndef FOSSIL_FILESYS_PATHSEP
+#ifdef _WIN32
+#define FOSSIL_FILESYS_PATHSEP '\\'
+#else
+#define FOSSIL_FILESYS_PATHSEP '/'
+#endif
+#endif
+
+static void archive_print_help(void) {
+    fossil_io_printf("{bold,cyan}Usage:{reset} shark archive [options]\n");
+    fossil_io_puts("  {green}-h, --help{reset}             Show this help");
+    fossil_io_puts("  {green}-c, --create{reset}           Create an archive");
+    fossil_io_puts("  {green}-x, --extract{reset}          Extract an archive");
+    fossil_io_puts("  {green}-l, --list{reset}             List archive entries");
+    fossil_io_puts("  {green}-f, --file <name>{reset}      Archive file name");
+    fossil_io_puts("  {green}-p, --progress{reset}         Report progress");
+    fossil_io_puts("  {green}-C, --compress <level>{reset} Compression level (1-9)");
+    fossil_io_puts("  {green}-X, --exclude <path>{reset}   Exclude a matching path");
+}
+
+static void archive_normalize_path(char *path) {
+    char *cursor = path;
+
+    while (*cursor) {
+#ifdef _WIN32
+        if (*cursor == '/')
+            *cursor = FOSSIL_FILESYS_PATHSEP;
+#else
+        if (*cursor == '\\')
+            *cursor = FOSSIL_FILESYS_PATHSEP;
+#endif
+        ++cursor;
+    }
+}
+
+static fossil_io_archive_type_t archive_type_from_path(const char *path) {
+    fossil_io_archive_type_t detected = fossil_io_archive_get_type(path);
+    if (detected != FOSSIL_IO_ARCHIVE_UNKNOWN)
+        return detected;
+
+    const char *dot = strrchr(path, '.');
+    if (!dot)
+        return FOSSIL_IO_ARCHIVE_TAR;
+
+    if (strstr(path, ".tar.gz") || strstr(path, ".tgz")) return FOSSIL_IO_ARCHIVE_TARGZ;
+    if (strstr(path, ".tar.bz2") || strstr(path, ".tbz2")) return FOSSIL_IO_ARCHIVE_TARBZ2;
+    if (strstr(path, ".tar.xz") || strstr(path, ".txz")) return FOSSIL_IO_ARCHIVE_TARXZ;
+    if (strstr(path, ".tar.lz4")) return FOSSIL_IO_ARCHIVE_TARLZ4;
+    if (strstr(path, ".tar.zst") || strstr(path, ".tzst")) return FOSSIL_IO_ARCHIVE_TARZST;
+    if (!strcmp(dot, ".zip")) return FOSSIL_IO_ARCHIVE_ZIP;
+    if (!strcmp(dot, ".tar")) return FOSSIL_IO_ARCHIVE_TAR;
+    if (!strcmp(dot, ".rar")) return FOSSIL_IO_ARCHIVE_RAR;
+    if (!strcmp(dot, ".7z")) return FOSSIL_IO_ARCHIVE_7Z;
+    if (!strcmp(dot, ".cab")) return FOSSIL_IO_ARCHIVE_CAB;
+    if (!strcmp(dot, ".ace")) return FOSSIL_IO_ARCHIVE_ACE;
+    if (!strcmp(dot, ".iso")) return FOSSIL_IO_ARCHIVE_ISO;
+    if (!strcmp(dot, ".bz2")) return FOSSIL_IO_ARCHIVE_BZ2;
+    if (!strcmp(dot, ".gz")) return FOSSIL_IO_ARCHIVE_GZ;
+    if (!strcmp(dot, ".xz")) return FOSSIL_IO_ARCHIVE_XZ;
+    if (!strcmp(dot, ".lz4")) return FOSSIL_IO_ARCHIVE_LZ4;
+    if (!strcmp(dot, ".zst")) return FOSSIL_IO_ARCHIVE_ZSTD;
+    return FOSSIL_IO_ARCHIVE_TAR;
+}
+
+static fossil_io_archive_compression_t archive_compression_level(const char *compress) {
+    int level;
+
+    if (!compress || !*compress)
+        return FOSSIL_IO_COMPRESSION_NORMAL;
+    level = compress[0] - '0';
+    if (level <= 2)
+        return FOSSIL_IO_COMPRESSION_FASTEST;
+    if (level <= 5)
+        return FOSSIL_IO_COMPRESSION_FAST;
+    if (level <= 8)
+        return FOSSIL_IO_COMPRESSION_NORMAL;
+    return FOSSIL_IO_COMPRESSION_MAXIMUM;
+}
+
+/**
+ * @brief Create, extract, or list archive files.
+ */
+int fossil_command_archive(int help, int create, int extract,
+                           int list, const char *file, int progress, const char *compress,
+                           const char *exclude) {
+    char archive_path[FOSSIL_FILESYS_MAX_PATH];
+
+    if (help) {
+        archive_print_help();
+        return 0;
+    }
+
+    if (!file || !*file) {
+        fprintf(stderr, "archive: an archive file name is required (-f/--file)\n");
+        return 1;
+    }
+
+    if ((create + extract + list) != 1) {
+        fprintf(stderr, "archive: select exactly one action: create, extract, or list\n");
+        return 1;
+    }
+
+    if (snprintf(archive_path, sizeof(archive_path), "%s", file) >= (int)sizeof(archive_path)) {
+        fprintf(stderr, "archive: archive file name is too long\n");
+        return 1;
+    }
+    archive_normalize_path(archive_path);
+
+    if (compress && *compress) {
+        if (compress[0] < '1' || compress[0] > '9' || compress[1] != '\0') {
+            fprintf(stderr, "archive: compression level must be between 1 and 9\n");
+            return 1;
+        }
+    }
+
+    if (list) {
+        fossil_io_archive_t *archive;
+        fossil_io_archive_type_t type = archive_type_from_path(archive_path);
+
+        if (progress)
+            puts("Listing archive...");
+        archive = fossil_io_archive_open(archive_path, type, FOSSIL_IO_ARCHIVE_READ,
+                                         FOSSIL_IO_COMPRESSION_NONE);
+        if (!archive) {
+            fprintf(stderr, "archive: unable to open archive\n");
+            return 1;
+        }
+        fossil_io_archive_print(archive);
+        fossil_io_archive_close(archive);
+        return 0;
+    }
+
+    if (extract) {
+        fossil_io_archive_t *archive;
+        fossil_io_archive_type_t type = archive_type_from_path(archive_path);
+
+        if (progress)
+            puts("Extracting archive...");
+        archive = fossil_io_archive_open(archive_path, type, FOSSIL_IO_ARCHIVE_READ,
+                                         FOSSIL_IO_COMPRESSION_NONE);
+        if (!archive) {
+            fprintf(stderr, "archive: unable to open archive\n");
+            return 1;
+        }
+        if (!fossil_io_archive_extract_all(archive, ".")) {
+            fossil_io_archive_close(archive);
+            fprintf(stderr, "archive: extraction failed\n");
+            return 1;
+        }
+        fossil_io_archive_close(archive);
+        return 0;
+    }
+
+    {
+        fossil_io_archive_t *archive;
+        fossil_io_archive_type_t type = archive_type_from_path(archive_path);
+
+        if (progress)
+            fossil_io_puts("Creating archive...");
+        archive = fossil_io_archive_create(archive_path, type,
+                                           archive_compression_level(compress));
+        if (!archive) {
+            fprintf(stderr, "archive: unable to create archive\n");
+            return 1;
+        }
+
+        if (!fossil_io_archive_add_directory(archive, ".", "")) {
+            fossil_io_archive_close(archive);
+            fprintf(stderr, "archive: failed to add directory contents\n");
+            return 1;
+        }
+
+        if (exclude && *exclude) {
+            char exclude_path[FOSSIL_FILESYS_MAX_PATH];
+            if (snprintf(exclude_path, sizeof(exclude_path), "%s", exclude) >= (int)sizeof(exclude_path)) {
+                fossil_io_archive_close(archive);
+                fprintf(stderr, "archive: exclude path is too long\n");
+                return 1;
+            }
+            archive_normalize_path(exclude_path);
+            fossil_io_archive_remove(archive, exclude_path);
+        }
+
+        fossil_io_archive_close(archive);
+        return 0;
+    }
+}

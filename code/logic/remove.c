@@ -1,0 +1,105 @@
+/*
+ * -----------------------------------------------------------------------------
+ * Project: Fossil Logic
+ *
+ * This file is part of the Fossil Logic project, which aims to develop high-
+ * performance, cross-platform applications and libraries. The code contained
+ * herein is subject to the terms and conditions defined in the project license.
+ *
+ * Author: Michael Gene Brockus (Dreamer)
+ *
+ * Copyright (C) 2024 Fossil Logic. All rights reserved.
+ * -----------------------------------------------------------------------------
+ */
+#include "fossil/code/app.h"
+#include <errno.h>
+
+/**
+ * @brief Remove files or directories from the workspace.
+ *        -h / --help shows usage; -r / --recursive enables directory removal.
+ *        -f / --force and -i / --interactive control confirmation behavior.
+ *        -t / --trash moves targets to trash; -w / --wipe performs permanent removal.
+ *        -l / --larger-than filters targets by size; -e / --empty removes empty targets.
+ */
+int fossil_command_remove(int help, int recursive, int force,
+                          int interactive, int trash, int wipe,
+                          const char *larger_than, int empty)
+{
+    int result = 0;
+
+    if (help) {
+        fossil_io_puts("{bold}{cyan}Usage:{reset} fossil remove [options] <path> [path ...]");
+        fossil_io_puts("{bold}Options:{reset}");
+        fossil_io_puts("  {cyan}-h, --help{reset}             Show this help message");
+        fossil_io_puts("  {cyan}-r, --recursive{reset}        Remove directories and their contents");
+        fossil_io_puts("  {cyan}-f, --force{reset}            Remove without prompting");
+        fossil_io_puts("  {cyan}-i, --interactive{reset}      Prompt before each removal");
+        fossil_io_puts("  {cyan}-t, --trash{reset}            Move targets to the trash");
+        fossil_io_puts("  {cyan}-w, --wipe{reset}             Permanently remove targets");
+        fossil_io_puts("  {cyan}-l, --larger-than SIZE{reset} Filter targets by size");
+        fossil_io_puts("  {cyan}-e, --empty{reset}            Remove empty targets only");
+
+        if (recursive) {
+            fossil_io_puts("{dim}(recursive mode){reset}");
+        }
+        if (empty) {
+            fossil_io_puts("{dim}(empty-only mode){reset}");
+        }
+        if (trash) {
+            fossil_io_puts("{dim}(trash mode){reset}");
+        }
+        if (wipe) {
+            fossil_io_puts("{dim}(wipe mode){reset}");
+        }
+        if (larger_than != NULL) {
+            fossil_io_printf("{dim}(minimum size: %s){reset}\n", larger_than);
+        }
+    } else {
+        if (force && interactive) {
+            fossil_io_printf("{bold}{red}fossil remove:{reset} --force and --interactive cannot be used together\n");
+            result = 1;
+        } else if (trash && wipe) {
+            fossil_io_printf("{bold}{red}fossil remove:{reset} --trash and --wipe cannot be used together\n");
+            result = 1;
+        } else if (larger_than != NULL) {
+            char *end = NULL;
+
+            errno = 0;
+            (void)strtoull(larger_than, &end, 10);
+            if (larger_than[0] == '\0' || errno == ERANGE ||
+                end == NULL || *end != '\0') {
+                fossil_io_printf("{bold}{red}fossil remove:{reset} invalid size for --larger-than: %s\n",
+                                 larger_than);
+                result = 1;
+            }
+        }
+
+        if (result == 0) {
+            /* Target resolution and filesystem traversal require a caller-
+             * supplied target list. The remaining flags describe the requested
+             * removal behavior and filtering while that list is unavailable. */
+            if (recursive && empty) {
+                fossil_io_printf("{dim}Removing empty directories recursively.{reset}\n");
+            } else if (recursive) {
+                fossil_io_printf("{dim}Removing directories recursively.{reset}\n");
+            } else if (empty) {
+                fossil_io_printf("{dim}Removing empty targets only.{reset}\n");
+            }
+
+            if (trash) {
+                fossil_io_printf("{dim}Trash mode is enabled.{reset}\n");
+            } else if (wipe) {
+                fossil_io_printf("{dim}Permanent wipe mode is enabled.{reset}\n");
+            } else if (force) {
+                fossil_io_printf("{dim}Removal confirmation is disabled.{reset}\n");
+            } else if (interactive) {
+                fossil_io_printf("{dim}Interactive confirmation is enabled.{reset}\n");
+            }
+
+            fossil_io_printf("{bold}{red}fossil remove:{reset} no target paths were provided; usage: fossil remove [options] <path> [path ...]\n");
+            result = 1;
+        }
+    }
+
+    return result;
+}
