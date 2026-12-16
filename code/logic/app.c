@@ -59,9 +59,6 @@ void show_commands(char* app_name) {
     fossil_io_printf("{cyan}  archive     Create, extract, or list archives{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -c, -x, -l, -f, -p, -C, -X{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --create, --extract, --list, --file, --progress, --compress, --exclude{reset}\n");
-    fossil_io_printf("{cyan}  introspect  Deep inspection of a file{reset}\n");
-    fossil_io_printf("{cyan}              Short: -h, -H, -T, -c, -s, -t, -y, -f, -m{reset}\n");
-    fossil_io_printf("{cyan}              Long: --help, --head, --tail, --count, --size, --time, --type, --find, --meta{reset}\n");
     fossil_io_printf("{cyan}  dedupe      Detect and handle duplicate files{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -d, -l, -i, -m{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --hash, --delete, --link, --interactive, --min-size{reset}\n");
@@ -115,7 +112,7 @@ static const char *option_value(int argc, char **argv, int *index) {
 bool app_entry(int argc, char** argv) {
     const char *valid_commands[] = {
         "help", "show", "copy", "move", "swap", "delete", "create", "merge",
-        "search", "archive", "introspect", "dedupe", "undo", "compare", "rename",
+        "search", "archive", "dedupe", "undo", "compare", "rename",
         "remove", "rewrite", "splite", "echo",
         "--help", "--version", "--name", "--verbose", "--color", "--clear"
     };
@@ -145,16 +142,15 @@ bool app_entry(int argc, char** argv) {
             }
         } else if (fossil_io_cstring_compare(argv[i], "--clear") == 0) {
             fossil_io_printf("\033[H\033[J");
-        } else if (arg_is(argv[i], NULL, "help") || arg_is(argv[i], NULL, "show") ||
-                   arg_is(argv[i], NULL, "copy") || arg_is(argv[i], NULL, "move") ||
-                   arg_is(argv[i], NULL, "swap") || arg_is(argv[i], NULL, "delete") ||
-                   arg_is(argv[i], NULL, "create") || arg_is(argv[i], NULL, "merge") ||
-                   arg_is(argv[i], NULL, "search") || arg_is(argv[i], NULL, "archive") ||
-                   arg_is(argv[i], NULL, "introspect") || arg_is(argv[i], NULL, "dedupe") ||
-                   arg_is(argv[i], NULL, "undo") || arg_is(argv[i], NULL, "compare") ||
-                   arg_is(argv[i], NULL, "rename") || arg_is(argv[i], NULL, "remove") ||
-                   arg_is(argv[i], NULL, "rewrite") || arg_is(argv[i], NULL, "splite") ||
-                   arg_is(argv[i], NULL, "echo")) {
+        } else if (arg_is(argv[i], NULL, "help")    || arg_is(argv[i], NULL, "show")    ||
+                   arg_is(argv[i], NULL, "copy")    || arg_is(argv[i], NULL, "move")    ||
+                   arg_is(argv[i], NULL, "swap")    || arg_is(argv[i], NULL, "delete")  ||
+                   arg_is(argv[i], NULL, "create")  || arg_is(argv[i], NULL, "merge")   ||
+                   arg_is(argv[i], NULL, "search")  || arg_is(argv[i], NULL, "archive") ||
+                   arg_is(argv[i], NULL, "dedupe")  || arg_is(argv[i], NULL, "undo")    ||
+                   arg_is(argv[i], NULL, "compare") || arg_is(argv[i], NULL, "rename")  ||
+                   arg_is(argv[i], NULL, "remove")  || arg_is(argv[i], NULL, "rewrite") ||
+                   arg_is(argv[i], NULL, "splite")  || arg_is(argv[i], NULL, "echo")) {
             const char *command = argv[i];
 
             if (arg_is(command, NULL, "help")) {
@@ -288,21 +284,6 @@ bool app_entry(int argc, char** argv) {
                     else if (arg_is(argv[j], "-X", "--exclude")) exclude = option_value(argc, argv, &j);
                 }
                 fossil_command_archive(help, create, extract, list, file, progress, compress, exclude);
-            } else if (arg_is(command, NULL, "introspect")) {
-                int help = 0, head = 0, tail = 0, count = 0, size = 0, time = 0, type = 0, meta = 0;
-                const char *find = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-H", "--head")) head = 1;
-                    else if (arg_is(argv[j], "-T", "--tail")) tail = 1;
-                    else if (arg_is(argv[j], "-c", "--count")) count = 1;
-                    else if (arg_is(argv[j], "-s", "--size")) size = 1;
-                    else if (arg_is(argv[j], "-t", "--time")) time = 1;
-                    else if (arg_is(argv[j], "-y", "--type")) type = 1;
-                    else if (arg_is(argv[j], "-f", "--find")) find = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-m", "--meta")) meta = 1;
-                }
-                fossil_command_introspect(help, head, tail, count, size, time, type, find, meta);
             } else if (arg_is(command, NULL, "dedupe")) {
                 int help = 0, hash = 0, delete_files = 0, link = 0, interactive = 0;
                 const char *min_size = NULL;

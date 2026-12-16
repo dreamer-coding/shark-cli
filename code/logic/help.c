@@ -33,7 +33,6 @@ int fossil_command_help(int examples, int ask)
         "| merge | Merge multiple files or directories | -h, -f, -i, -b, -s, -P, -x | --help, --force, --interactive, --backup, --strategy, --progress, --exclude |",
         "| search | Search for files by name or content | -h, -r, -n, -c, -i, -T, -s, -d | --help, --recursive, --name, --content, --ignore-case, --type, --size, --max-depth |",
         "| archive | Create, extract, or list archives | -h, -c, -x, -l, -f, -p, -C, -X | --help, --create, --extract, --list, --file, --progress, --compress, --exclude |",
-        "| introspect | Deep inspection of a file | -h, -H, -T, -c, -s, -t, -y, -f, -m | --help, --head, --tail, --count, --size, --time, --type, --find, --meta |",
         "| dedupe | Detect and handle duplicate files | -h, -d, -l, -i, -m | --help, --hash, --delete, --link, --interactive, --min-size |",
         "| undo | Revert previous file operations | -h, -l, -f, -i, -L | --help, --last, --file, --interactive, --list |",
         "| compare | Compare files or directories | -h, -r, -i, -s, -b | --help, --recursive, --ignore-case, --summary, --brief |",
@@ -55,7 +54,6 @@ int fossil_command_help(int examples, int ask)
         "  shark merge base.txt branch.txt\n  shark merge src/ dist/ --recursive --strategy newest --progress",
         "  shark search --name '*.c' --recursive\n  shark search --content 'TODO' src/ --ignore-case",
         "  shark archive --create --file release.tar.gz project/\n  shark archive --extract --file release.tar.gz\n  shark archive --list --file release.tar.gz",
-        "  shark introspect file.bin\n  shark introspect log.txt --head 20 --tail 20 --meta",
         "  shark dedupe project/ --hash --min-size 1K\n  shark dedupe project/ --link --interactive",
         "  shark undo --last\n  shark undo --file notes.txt --interactive\n  shark undo --list",
         "  shark compare a.txt b.txt\n  shark compare left/ right/ --recursive --summary",
@@ -78,7 +76,7 @@ int fossil_command_help(int examples, int ask)
 
         static const char *const command_names[] = {
             "help", "show", "copy", "move", "swap", "delete", "create", "merge",
-            "search", "archive", "introspect", "dedupe", "undo", "compare",
+            "search", "archive", "dedupe", "undo", "compare",
             "rename", "remove", "rewrite", "splite", "echo"
         };
 

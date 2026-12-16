@@ -33,7 +33,6 @@
 #include "dequeue.h"
 #include "echo.h"
 #include "help.h"
-#include "introspect.h"
 #include "merge.h"
 #include "move.h"
 #include "remove.h"

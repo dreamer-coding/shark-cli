@@ -37,7 +37,6 @@ Shark CLI is a modern, all-in-one file and system administration power tool buil
 | `merge` | Merge multiple files or directories | `-h`, `-f`, `-i`, `-b`, `-s`, `-P`, `-x` | `--help`, `--force`, `--interactive`, `--backup`, `--strategy`, `--progress`, `--exclude` |
 | `search` | Search for files by name or content | `-h`, `-r`, `-n`, `-c`, `-i`, `-T`, `-s`, `-d` | `--help`, `--recursive`, `--name`, `--content`, `--ignore-case`, `--type`, `--size`, `--max-depth` |
 | `archive` | Create, extract, or list archives | `-h`, `-c`, `-x`, `-l`, `-f`, `-p`, `-C`, `-X` | `--help`, `--create`, `--extract`, `--list`, `--file`, `--progress`, `--compress`, `--exclude` |
-| `introspect` | Deep inspection of a file | `-h`, `-H`, `-T`, `-c`, `-s`, `-t`, `-y`, `-f`, `-m` | `--help`, `--head`, `--tail`, `--count`, `--size`, `--time`, `--type`, `--find`, `--meta` |
 | `dedupe` | Detect and handle duplicate files | `-h`, `-d`, `-l`, `-i`, `-m` | `--help`, `--hash`, `--delete`, `--link`, `--interactive`, `--min-size` |
 | `undo` | Revert previous file operations | `-h`, `-l`, `-f`, `-i`, `-L` | `--help`, `--last`, `--file`, `--interactive`, `--list` |
 | `compare` | Compare files or directories | `-h`, `-r`, `-i`, `-s`, `-b` | `--help`, `--recursive`, `--ignore-case`, `--summary`, `--brief` |
