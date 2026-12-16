@@ -29,14 +29,38 @@
 
 /**
  * @brief Display files and directories in the requested form.
- *        -h / --help shows command usage.
- *        -a / --all includes hidden entries; -l / --long selects detailed output.
- *        -r / --recursive traverses subdirectories; -t / --time sorts or includes time data.
- *        -m / --match filters entries by a match pattern; -s / --size controls size output.
- *        -T / --type filters by entry type; -d / --depth limits traversal depth.
- *        --human-readable is represented by the human_readable argument.
+ *
+ * Executes a filesystem listing using the supplied hidden-entry, formatting,
+ * traversal, filtering, size, type, and depth options.
+ *
+ * @param is_test         Silences output during testing for test purposes.
+ * @param help            When non-zero, print the command usage text and do not
+ *                        perform a listing.
+ * @param all             When non-zero, include hidden entries.
+ * @param long_format     When non-zero, select detailed listing output.
+ * @param human_readable  When non-zero, format sizes in human-readable units.
+ * @param recursive       When non-zero, traverse subdirectories.
+ * @param time            Controls or includes time information in the listing.
+ * @param match           Optional match pattern used to filter entry names.
+ * @param size            Optional size filter or size display control.
+ * @param type            Optional file type filter.
+ * @param depth           Maximum traversal depth.
+ *
+ * Flags:
+ * - -h, --help               Show command usage.
+ * - -a, --all                Include hidden entries.
+ * - -l, --long               Select detailed output.
+ * - -r, --recursive          Traverse subdirectories.
+ * - -t, --time               Sort or include time data.
+ * - -m, --match PATTERN      Filter entries by a match pattern.
+ * - -s, --size SIZE          Control or filter size output.
+ * - -T, --type TYPE          Filter entries by file type.
+ * - -d, --depth DEPTH        Limit traversal depth.
+ * - --human-readable         Display sizes in human-readable units.
+ *
+ * @return Zero after the help text is printed or the listing completes.
  */
-int fossil_command_show(int help, int all, int long_format,
+int fossil_command_show(int is_test, int help, int all, int long_format,
                         int human_readable, int recursive, int time, const char *match,
                         const char *size, const char *type, int depth);
 
