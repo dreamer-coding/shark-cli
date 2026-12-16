@@ -30,7 +30,6 @@
 #include "create.h"
 #include "delete.h"
 #include "dequeue.h"
-#include "echo.h"
 #include "help.h"
 #include "merge.h"
 #include "move.h"

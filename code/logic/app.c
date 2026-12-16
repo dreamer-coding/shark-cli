@@ -15,6 +15,8 @@
 #include "fossil/code/magic.h"
 #include "fossil/code/commands.h"
 #include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
 
 int FOSSIL_IO_VERBOSE = false; // Verbose output flag
 
@@ -77,9 +79,6 @@ void show_commands(char* app_name) {
     fossil_io_printf("{cyan}  splite      Split files or directories{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -l, -n, -b, -p, -r{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --lines, --number, --bytes, --prefix, --recursive{reset}\n");
-    fossil_io_printf("{cyan}  echo        Display text or file content{reset}\n");
-    fossil_io_printf("{cyan}              Short: -h, -n, -e, -E, -r, -t{reset}\n");
-    fossil_io_printf("{cyan}              Long: --help, --no-newline, --escapes, --no-escapes, --raw, --tabs{reset}\n");
     exit(FOSSIL_IO_SUCCESS);
 }
 
@@ -110,7 +109,7 @@ bool app_entry(int argc, char** argv) {
     const char *valid_commands[] = {
         "help", "show", "copy", "move", "swap", "delete", "create", "merge",
         "search", "archive", "dedupe", "undo", "rename",
-        "remove", "rewrite", "splite", "echo",
+        "remove", "rewrite", "splite",
         "--help", "--version", "--name", "--verbose", "--color", "--clear"
     };
     const int num_commands = sizeof(valid_commands) / sizeof(valid_commands[0]);
@@ -147,7 +146,7 @@ bool app_entry(int argc, char** argv) {
                    arg_is(argv[i], NULL, "dedupe")  || arg_is(argv[i], NULL, "undo")    ||
                    arg_is(argv[i], NULL, "rename")  ||
                    arg_is(argv[i], NULL, "remove")  || arg_is(argv[i], NULL, "rewrite") ||
-                   arg_is(argv[i], NULL, "splite")  || arg_is(argv[i], NULL, "echo")) {
+                   arg_is(argv[i], NULL, "splite")) {
             const char *command = argv[i];
 
             if (arg_is(command, NULL, "help")) {
@@ -350,17 +349,6 @@ bool app_entry(int argc, char** argv) {
                     else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
                 }
                 fossil_command_splite(help, lines, number, bytes, prefix, recursive);
-            } else if (arg_is(command, NULL, "echo")) {
-                int help = 0, no_newline = 0, escapes = 0, no_escapes = 0, raw = 0, tabs = 0;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-n", "--no-newline")) no_newline = 1;
-                    else if (arg_is(argv[j], "-e", "--escapes")) escapes = 1;
-                    else if (arg_is(argv[j], "-E", "--no-escapes")) no_escapes = 1;
-                    else if (arg_is(argv[j], "-r", "--raw")) raw = 1;
-                    else if (arg_is(argv[j], "-t", "--tabs")) tabs = 1;
-                }
-                fossil_command_echo(help, no_newline, escapes, no_escapes, raw, tabs);
             }
             i = argc;
         } else {

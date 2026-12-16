@@ -39,7 +39,6 @@ int fossil_command_help(int examples, int ask)
         "| remove | Remove files or directories | -h, -r, -f, -i, -t, -w, -l, -e | --help, --recursive, --force, --interactive, --trash, --wipe, --larger-than, --empty |",
         "| rewrite | Rewrite file content | -h, -a, -b, -f, -e, -p | --help, --append, --backup, --force, --encoding, --permissions |",
         "| splite | Split files or directories | -h, -l, -n, -b, -p, -r | --help, --lines, --number, --bytes, --prefix, --recursive |",
-        "| echo | Display text or file content | -h, -n, -e, -E, -r, -t | --help, --no-newline, --escapes, --no-escapes, --raw, --tabs |"
     };
 
     static const char *const command_examples[] = {
@@ -59,7 +58,6 @@ int fossil_command_help(int examples, int ask)
         "  shark remove temp/ --recursive --interactive\n  shark remove *.tmp --older-than 7d --trash",
         "  shark rewrite config.txt --append '\\noption=true'\n  shark rewrite data.txt --backup --encoding utf-8",
         "  shark splite large.txt --lines 1000 --prefix part_\n  shark splite data.bin --bytes 10M --recursive",
-        "  shark echo 'Hello, Shark!'\n  shark echo --no-newline 'Status: '\n  shark echo --escapes 'Line 1\\nLine 2'"
     };
 
     fossil_io_printf("{blue,bold}Shark CLI Commands{reset}\n");
@@ -75,7 +73,7 @@ int fossil_command_help(int examples, int ask)
         static const char *const command_names[] = {
             "help", "show", "copy", "move", "swap", "delete", "create", "merge",
             "search", "archive", "dedupe", "undo",
-            "rename", "remove", "rewrite", "splite", "echo"
+            "rename", "remove", "rewrite", "splite"
         };
 
         for (size_t i = 0; i < sizeof(command_names) / sizeof(command_names[0]); ++i) {
