@@ -185,12 +185,14 @@ bool app_entry(int argc, char **argv)
             }
             else if (arg_is(command, NULL, "show"))
             {
-                int help = 0, all = 0, long_format = 0, human = 0, recursive = 0, time = 0, depth = 0;
+                int help = 0, all = 0, long_format = 0, human = 0, testing = 0, recursive = 0, time = 0, depth = 0;
                 const char *match = NULL, *size = NULL, *type = NULL;
                 for (int j = i + 1; j < argc; ++j)
                 {
                     if (arg_is(argv[j], "-h", "--help"))
                         help = 1;
+                    else if (arg_is(argv[j], NULL, "--testing"))
+                        testing = 1;
                     else if (arg_is(argv[j], "-a", "--all"))
                         all = 1;
                     else if (arg_is(argv[j], "-l", "--long"))
@@ -214,7 +216,7 @@ bool app_entry(int argc, char **argv)
                             depth = atoi(v);
                     }
                 }
-                fossil_command_show(help, all, long_format, human, recursive, time, match, size, type, depth);
+                fossil_command_show(testing, help, all, long_format, human, recursive, time, match, size, type, depth);
             }
             else if (arg_is(command, NULL, "copy"))
             {

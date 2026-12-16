@@ -40,23 +40,37 @@
  * @param long_format     When non-zero, select detailed listing output.
  * @param human_readable  When non-zero, format sizes in human-readable units.
  * @param recursive       When non-zero, traverse subdirectories.
- * @param time            Controls or includes time information in the listing.
- * @param match           Optional match pattern used to filter entry names.
- * @param size            Optional size filter or size display control.
- * @param type            Optional file type filter.
- * @param depth           Maximum traversal depth.
+ * @param time            When non-zero, sort by modification time, newest
+ *                        first; names break ties. Detailed output includes
+ *                        the modification timestamp.
+ * @param match           Optional regular expression matched against entry
+ *                        names (not paths).
+ * @param size            Optional size filter: "small" (<1 KiB), "medium"
+ *                        (1 KiB to <1 MiB), "large" (>=1 MiB), or a
+ *                        non-negative byte limit (include entries at or
+ *                        below the limit).
+ * @param type            Optional type filter: "dir", "directory", or
+ *                        "folder"; "file" or "regular" (non-directories,
+ *                        including links); or "hidden" (dot-prefixed names).
+ *                        Unrecognized values do not filter entries.
+ * @param depth           Maximum recursive traversal depth. Negative values
+ *                        select the default maximum; zero lists the starting
+ *                        directory without traversing into subdirectories.
  *
  * Flags:
  * - -h, --help               Show command usage.
  * - -a, --all                Include hidden entries.
  * - -l, --long               Select detailed output.
  * - -r, --recursive          Traverse subdirectories.
- * - -t, --time               Sort or include time data.
- * - -m, --match PATTERN      Filter entries by a match pattern.
- * - -s, --size SIZE          Control or filter size output.
- * - -T, --type TYPE          Filter entries by file type.
- * - -d, --depth DEPTH        Limit traversal depth.
- * - --human-readable         Display sizes in human-readable units.
+ * - -t, --time               Sort newest modification time first; long output
+ *                            also shows the timestamp.
+ * - -m, --match REGEX        Match entry names using a regular expression.
+ * - -s, --size SIZE          Filter by small, medium, large, or maximum bytes.
+ * - -T, --type TYPE          Filter by dir/directory/folder, file/regular,
+ *                            or hidden.
+ * - -d, --depth DEPTH        Limit recursive depth; negative uses the default.
+ * - --human-readable         Display sizes as B, KB, MB, GB, or TB when sizes
+ *                            are shown.
  *
  * @return Zero after the help text is printed or the listing completes.
  */

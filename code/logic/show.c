@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <ctype.h>
 
 #ifdef _WIN32
 #define strcasecmp _stricmp
@@ -80,26 +81,104 @@ static char *show_join_path(const char *a, const char *b)
         memmove(joined + la, joined + la + 1, lb + 1);
     }
     path = fossil_io_filesys_path_normalize(joined);
-    fossil_sys_memory_free(joined);
+    if (joined)
+        fossil_sys_memory_free(joined);
     return path;
 }
 
-static int show_type_allowed(int is_dir, const char *name, const char *type)
+static int show_type_requests_hidden(const char *type)
 {
+    const char *part;
+
+    if (!type)
+        return 0;
+    part = type;
+    while (*part) {
+        const char *end = part;
+        char candidate[32];
+        size_t length;
+
+        while (*end && *end != ',' && *end != '|' && *end != '+' &&
+               *end != ':' && !isspace((unsigned char)*end))
+            ++end;
+        length = (size_t)(end - part);
+        if (length >= sizeof(candidate))
+            length = sizeof(candidate) - 1;
+        memcpy(candidate, part, length);
+        candidate[length] = '\0';
+        if (!fossil_io_cstring_case_compare(candidate, "h") ||
+            !fossil_io_cstring_case_compare(candidate, "hidden"))
+            return 1;
+        if (!*end)
+            break;
+        part = end + 1;
+        while (*part && (isspace((unsigned char)*part) || *part == ',' ||
+                         *part == '|' || *part == '+' || *part == ':'))
+            ++part;
+    }
+    return 0;
+}
+
+static int show_type_allowed(int is_dir, int is_link, const char *name, const char *type)
+{
+    const char *part;
+    int is_hidden = show_is_hidden(name);
+
+    if (is_hidden && !show_type_requests_hidden(type))
+        return 0;
     if (!type || !*type)
         return 1;
 
-    if (!fossil_io_cstring_case_compare(type, "dir") ||
-        !fossil_io_cstring_case_compare(type, "directory") ||
-        !fossil_io_cstring_case_compare(type, "folder"))
-        return is_dir;
-    if (!fossil_io_cstring_case_compare(type, "file") ||
-        !fossil_io_cstring_case_compare(type, "regular"))
-        return !is_dir;
-    if (!fossil_io_cstring_case_compare(type, "hidden"))
-        return show_is_hidden(name);
+    part = type;
+    for (;;) {
+        const char *end = part;
+        char candidate[32];
+        size_t length;
+        int matched;
 
-    return 1;
+        while (*end && *end != ',' && *end != '|' && *end != '+' &&
+               *end != ':' && !isspace((unsigned char)*end))
+            ++end;
+
+        length = (size_t)(end - part);
+        if (length >= sizeof(candidate))
+            length = sizeof(candidate) - 1;
+        memcpy(candidate, part, length);
+        candidate[length] = '\0';
+
+        matched = 0;
+        if (length) {
+            if (!fossil_io_cstring_case_compare(candidate, "h") ||
+                !fossil_io_cstring_case_compare(candidate, "hidden"))
+                matched = is_hidden;
+            else if (!fossil_io_cstring_case_compare(candidate, "l") ||
+                     !fossil_io_cstring_case_compare(candidate, "link") ||
+                     !fossil_io_cstring_case_compare(candidate, "links") ||
+                     !fossil_io_cstring_case_compare(candidate, "symlink"))
+                matched = is_link;
+            else if (is_dir)
+                matched = !fossil_io_cstring_case_compare(candidate, "d") ||
+                          !fossil_io_cstring_case_compare(candidate, "dir") ||
+                          !fossil_io_cstring_case_compare(candidate, "directory");
+            else
+                matched = !fossil_io_cstring_case_compare(candidate, "f") ||
+                          !fossil_io_cstring_case_compare(candidate, "file") ||
+                          !fossil_io_cstring_case_compare(candidate, "regular");
+        }
+        if (matched)
+            return 1;
+
+        if (!*end)
+            break;
+        part = end + 1;
+        while (*part && (isspace((unsigned char)*part) || *part == ',' ||
+                         *part == '|' || *part == '+' || *part == ':'))
+            ++part;
+        if (!*part)
+            break;
+    }
+
+    return 0;
 }
 
 static int show_size_allowed(long long value, const char *size)
@@ -145,9 +224,11 @@ static void show_free_entries(show_entry *entries, size_t count)
     size_t i;
     for (i = 0; i < count; ++i) {
         fossil_io_cstring_free(entries[i].name);
-        fossil_sys_memory_free(entries[i].path);
+        if (entries[i].path)
+            fossil_sys_memory_free(entries[i].path);
     }
-    fossil_sys_memory_free(entries);
+    if (entries)
+        fossil_sys_memory_free(entries);
 }
 
 static int show_entry_compare(const void *left, const void *right)
@@ -182,14 +263,16 @@ static int show_scan_dir(const char *dir, int all, int long_format,
         if (!objects)
             return 1;
         if (fossil_io_filesys_dir_list(dir, objects, capacity, &listed) != 0) {
-            fossil_sys_memory_free(objects);
+            if (objects)
+                fossil_sys_memory_free(objects);
             return 1;
         }
         if (listed < capacity) {
             count = listed;
             break;
         }
-        fossil_sys_memory_free(objects);
+        if (objects)
+            fossil_sys_memory_free(objects);
         if (capacity > (size_t)-1 / 2 / sizeof(*objects))
             return 1;
         capacity *= 2;
@@ -197,7 +280,8 @@ static int show_scan_dir(const char *dir, int all, int long_format,
 
     entries = count ? (show_entry *)fossil_sys_memory_alloc(count * sizeof(*entries)) : NULL;
     if (count && !entries) {
-        fossil_sys_memory_free(objects);
+        if (objects)
+            fossil_sys_memory_free(objects);
         return 1;
     }
     capacity = count;
@@ -205,14 +289,16 @@ static int show_scan_dir(const char *dir, int all, int long_format,
     for (i = 0; i < capacity; ++i) {
         char name[FOSSIL_FILESYS_MAX_PATH];
         int is_dir = objects[i].type == FOSSIL_FILESYS_TYPE_DIR;
+        int is_link = objects[i].type == FOSSIL_FILESYS_TYPE_LINK;
         char *full;
 
         if (fossil_io_filesys_basename(objects[i].path, name, sizeof(name)) != 0)
             continue;
-        if (!all && show_is_hidden(name))
+        if (!all && show_is_hidden(name) &&
+            (!type || fossil_io_cstring_case_compare(type, "hidden")))
             continue;
         if (!show_regex_match(regex, name) ||
-            !show_type_allowed(is_dir, name, type) ||
+            !show_type_allowed(is_dir, is_link, name, type) ||
             !show_size_allowed((long long)objects[i].size, size))
             continue;
 
@@ -221,17 +307,19 @@ static int show_scan_dir(const char *dir, int all, int long_format,
             continue;
         entries[count].name = fossil_io_cstring_dup(name);
         if (!entries[count].name) {
-            fossil_sys_memory_free(full);
+            if (full)
+                fossil_sys_memory_free(full);
             continue;
         }
         entries[count].path = full;
         entries[count].file_size = (long long)objects[i].size;
         entries[count].modified = objects[i].modified_at;
         entries[count].is_dir = is_dir;
-        entries[count].is_link = objects[i].type == FOSSIL_FILESYS_TYPE_LINK;
+        entries[count].is_link = is_link;
         ++count;
     }
-    fossil_sys_memory_free(objects);
+    if (objects)
+        fossil_sys_memory_free(objects);
 
     if (time)
         qsort(entries, count, sizeof(*entries), show_entry_compare);
@@ -298,7 +386,7 @@ int fossil_command_show(int is_test, int help, int all, int long_format,
     char *regex_error = NULL;
     int result;
 
-    if (help) {
+    if (help && !is_test) {
         fossil_io_printf("{blue,bold}Usage:{reset} fossil show [options]\n");
         fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
         fossil_io_printf("  {cyan}-a, --all{reset}               Include hidden entries\n");
