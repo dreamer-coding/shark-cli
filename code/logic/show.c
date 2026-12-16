@@ -215,7 +215,7 @@ static int show_scan_dir(const char *dir, int all, int long_format,
             !show_size_allowed((long long)objects[i].size, size))
             continue;
 
-        full = objects[i].path[0] ? strdup(objects[i].path) : show_join_path(dir, name);
+        full = objects[i].path[0] ? fossil_io_cstring_dup(objects[i].path) : show_join_path(dir, name);
         if (!full)
             continue;
         entries[count].name = fossil_io_cstring_dup(name);
