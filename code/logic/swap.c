@@ -41,11 +41,6 @@ static int fossil_swap_exists(const char *path)
     return fossil_io_filesys_exists(path) > 0;
 }
 
-static int fossil_swap_is_dir(const char *path)
-{
-    return fossil_io_filesys_dir_exists(path) > 0;
-}
-
 static char *fossil_swap_join(const char *left, const char *right)
 {
     size_t a = fossil_io_cstring_length(left), b = fossil_io_cstring_length(right);
@@ -65,11 +60,6 @@ static int fossil_swap_remove_tree(const char *path)
     if (!fossil_swap_exists(path))
         return 1;
     return fossil_io_filesys_remove(path, 1) == 0;
-}
-
-static int fossil_swap_copy_file(const char *from, const char *to)
-{
-    return fossil_io_filesys_copy(from, to, 1) == 0;
 }
 
 static int fossil_swap_copy_tree(const char *from, const char *to)
