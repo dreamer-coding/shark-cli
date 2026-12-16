@@ -83,15 +83,43 @@ int fossil_command_help(int examples, int ask)
     }
 
     if (ask) {
-        fossil_io_printf("\n{cyan,bold}Help Guidance:{reset}\n");
-        fossil_io_puts("  {blue}Ask for command details:{reset} shark <command> --help");
-        fossil_io_puts("  {blue}Ask for every command example:{reset} shark help --examples");
-        fossil_io_puts("  Use {bold}--interactive{reset} or {bold}-i{reset} for commands that support confirmation.");
-        fossil_io_puts("  Use {bold}--dry-run{reset} when supported to preview changes before applying them.");
-        fossil_io_printf("  {cyan,bold}Example prompts:{reset}\n");
-        fossil_io_puts("    How do I copy a directory recursively?");
-        fossil_io_puts("    How do I delete files safely?");
-        fossil_io_puts("    How do I split a large file?");
+        fossil_io_printf("\n{cyan,bold}Ask for Help:{reset}\n");
+        fossil_io_puts("  Shark can guide you to a command or a specific option. Start with the intent,");
+        fossil_io_puts("  then add the path or pattern you want to work with.");
+
+        fossil_io_printf("\n  {blue,bold}1. Choose an intent:{reset}\n");
+        fossil_io_puts("     {yellow}Inspect:{reset}    show, search");
+        fossil_io_puts("     {yellow}Change:{reset}     copy, move, swap, create, merge, rename, rewrite");
+        fossil_io_puts("     {yellow}Remove:{reset}     delete, remove");
+        fossil_io_puts("     {yellow}Organize:{reset}   archive, dedupe, splite");
+        fossil_io_puts("     {yellow}Recover:{reset}    undo");
+
+        fossil_io_printf("\n  {blue,bold}2. Get exact command details:{reset}\n");
+        fossil_io_puts("     {white}shark <command> --help{reset}");
+        fossil_io_puts("     {white}shark help --examples{reset}  {dim}Show examples for every command{reset}");
+
+        fossil_io_printf("\n  {blue,bold}3. Ask in a natural workflow:{reset}\n");
+        fossil_io_puts("     \"Show large files in src, sorted by size.\"");
+        fossil_io_puts("       -> shark show src --long --recursive --size --type file --human-readable");
+        fossil_io_puts("     \"Copy a directory recursively and show progress.\"");
+        fossil_io_puts("       -> shark copy project/ backup/ --recursive --progress");
+        fossil_io_puts("     \"Find TODO comments without case sensitivity.\"");
+        fossil_io_puts("       -> shark search --content 'TODO' src/ --recursive --ignore-case");
+        fossil_io_puts("     \"Split a large file into 1000-line parts.\"");
+        fossil_io_puts("       -> shark splite large.txt --lines 1000 --prefix part_");
+
+        fossil_io_printf("\n  {blue,bold}Safety guidance:{reset}\n");
+        fossil_io_puts("     Use {bold}--dry-run{reset} or {bold}-n{reset} before irreversible renames or replacements.");
+        fossil_io_puts("     Use {bold}--interactive{reset} or {bold}-i{reset} for confirmation before changing files.");
+        fossil_io_puts("     Prefer {bold}--trash{reset} over permanent deletion; use {bold}--wipe{reset} or {bold}--shred{reset} only when appropriate.");
+        fossil_io_puts("     Prefer restrictive filters such as {bold}--older-than{reset}, {bold}--larger-than{reset}, or {bold}--exclude{reset}.");
+
+        fossil_io_printf("\n  {cyan,bold}Prompt examples:{reset}\n");
+        fossil_io_puts("     How do I copy a directory recursively?");
+        fossil_io_puts("     How do I find duplicate files larger than 1 MB?");
+        fossil_io_puts("     How do I delete old log files safely?");
+        fossil_io_puts("     How do I undo or preview my last file operation?");
+        fossil_io_puts("     How do I split and archive a large directory?");
     }
 
     return 0;

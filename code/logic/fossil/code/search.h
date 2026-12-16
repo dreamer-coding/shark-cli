@@ -28,13 +28,46 @@
 #include "common.h"
 
 /**
- * @brief Search for files or directories by name or content.
- *        -h / --help shows usage; -r / --recursive searches subdirectories.
- *        -n / --name and -c / --content specify name and content criteria.
- *        -i / --ignore-case makes matching case-insensitive; -T / --type filters object type.
- *        -s / --size filters by size; -d / --max-depth limits search depth.
+ * @brief Search the current directory and optionally its subdirectories.
+ *
+ * Executes a filesystem search using the supplied name, content, type, and size
+ * filters. Name and content filters are interpreted as regular expressions;
+ * content filtering applies only to regular files and symbolic links.
+ *
+ * @param is_test       Silences output during testing for test purposes.
+ * @param help          When non-zero, print the command usage text and do not
+ *                      perform a search.
+ * @param recursive     When non-zero, descend into subdirectories.
+ * @param name          Optional regular expression used to filter entry names.
+ * @param content       Optional regular expression used to filter file contents.
+ * @param ignore_case   Non-zero to match name and content filters
+ *                      case-insensitively.
+ * @param type          Optional comma-, pipe-, plus-, colon-, or whitespace-
+ *                      separated file type filter. Supported values include
+ *                      file/f/regular, dir/d/directory, link/l/symlink, and
+ *                      hidden/h/hidden.
+ * @param size          Optional size filter. Supports exact values and the
+ *                      relations +, -, >, >=, <, and <=, with K, M, G, or T
+ *                      suffixes.
+ * @param max_depth     Maximum recursive depth; values less than or equal to
+ *                      zero indicate unlimited depth.
+ *
+ * Flags:
+ * - -h, --help         Show command usage.
+ * - -r, --recursive    Search subdirectories.
+ * - -n, --name NAME    Filter names using a regular expression.
+ * - -c, --content TEXT Filter file content using a regular expression.
+ * - -i, --ignore-case  Match names and content case-insensitively.
+ * - -T, --type TYPE    Filter by file, directory, hidden, or link type.
+ * - -s, --size SIZE    Filter entries by size.
+ * - -d, --max-depth DEPTH Limit recursive search depth.
+ *
+ * @note Hidden entries are excluded unless the type filter explicitly requests
+ *       hidden entries.
+ *
+ * @return Zero after the help text is printed or the search completes.
  */
-int fossil_command_search(int help, int recursive,
+int fossil_command_search(int is_test, int help, int recursive,
                           const char *name, const char *content, int ignore_case,
                           const char *type, const char *size, int max_depth);
 

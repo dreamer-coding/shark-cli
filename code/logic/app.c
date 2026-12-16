@@ -22,7 +22,8 @@ int FOSSIL_IO_VERBOSE = false; // Verbose output flag
 
 // primary command handlers
 
-void show_commands(char* app_name) {
+void show_commands(char *app_name)
+{
     fossil_io_printf("{blue}Usage: {cyan}%s{blue} <options>{reset}\n", app_name);
     fossil_io_printf("{blue}Options:{reset}\n");
     fossil_io_printf("{cyan}  --help      Display app help message.{reset}\n");
@@ -82,52 +83,69 @@ void show_commands(char* app_name) {
     exit(FOSSIL_IO_SUCCESS);
 }
 
-void show_version(void) {
+void show_version(void)
+{
     fossil_io_printf("{blue}%s version %s{reset}\n", FOSSIL_APP_NAME, FOSSIL_APP_VERSION);
     exit(FOSSIL_IO_SUCCESS);
 }
 
-void show_name(void) {
+void show_name(void)
+{
     fossil_io_printf("{blue}App Name: {cyan}%s{reset}\n", FOSSIL_APP_NAME);
     exit(FOSSIL_IO_SUCCESS);
 }
 
-static int arg_is(const char *arg, const char *short_name, const char *long_name) {
+static int arg_is(const char *arg, const char *short_name, const char *long_name)
+{
     return arg != NULL && ((short_name && fossil_io_cstring_compare(arg, short_name) == 0) ||
                            (long_name && fossil_io_cstring_compare(arg, long_name) == 0));
 }
 
-static const char *option_value(int argc, char **argv, int *index) {
-    if (*index + 1 >= argc || argv[*index + 1] == NULL) return NULL;
+static const char *option_value(int argc, char **argv, int *index)
+{
+    if (*index + 1 >= argc || argv[*index + 1] == NULL)
+        return NULL;
     ++(*index);
     return argv[*index];
 }
 
 // main entry point for the application
 
-bool app_entry(int argc, char** argv) {
+bool app_entry(int argc, char **argv)
+{
     const char *valid_commands[] = {
         "help", "show", "copy", "move", "swap", "delete", "create", "merge",
         "search", "archive", "dedupe", "undo", "rename",
         "remove", "rewrite", "splite",
-        "--help", "--version", "--name", "--verbose", "--color", "--clear"
-    };
+        "--help", "--version", "--name", "--verbose", "--color", "--clear"};
     const int num_commands = sizeof(valid_commands) / sizeof(valid_commands[0]);
 
-    for (int32_t i = 1; i < argc; ++i) {
-        if (argv[i] == NULL) continue;
+    for (int32_t i = 1; i < argc; ++i)
+    {
+        if (argv[i] == NULL)
+            continue;
 
-        if (fossil_io_cstring_compare(argv[i], "--help") == 0) {
+        if (fossil_io_cstring_compare(argv[i], "--help") == 0)
+        {
             show_commands(argv[0]);
-        } else if (fossil_io_cstring_compare(argv[i], "--version") == 0) {
+        }
+        else if (fossil_io_cstring_compare(argv[i], "--version") == 0)
+        {
             show_version();
-        } else if (fossil_io_cstring_compare(argv[i], "--name") == 0) {
+        }
+        else if (fossil_io_cstring_compare(argv[i], "--name") == 0)
+        {
             show_name();
-        } else if (fossil_io_cstring_compare(argv[i], "--verbose") == 0) {
+        }
+        else if (fossil_io_cstring_compare(argv[i], "--verbose") == 0)
+        {
             FOSSIL_IO_VERBOSE = true;
             fossil_io_printf("{blue}Verbose mode enabled{reset}\n");
-        } else if (fossil_io_cstring_compare(argv[i], "--color") == 0) {
-            if (i + 1 < argc && argv[i + 1] != NULL) {
+        }
+        else if (fossil_io_cstring_compare(argv[i], "--color") == 0)
+        {
+            if (i + 1 < argc && argv[i + 1] != NULL)
+            {
                 if (fossil_io_cstring_compare(argv[i + 1], "enable") == 0)
                     FOSSIL_IO_COLOR_ENABLE = true;
                 else if (fossil_io_cstring_compare(argv[i + 1], "disable") == 0)
@@ -136,222 +154,418 @@ bool app_entry(int argc, char** argv) {
                     FOSSIL_IO_COLOR_ENABLE = isatty(STDOUT_FILENO);
                 ++i;
             }
-        } else if (fossil_io_cstring_compare(argv[i], "--clear") == 0) {
+        }
+        else if (fossil_io_cstring_compare(argv[i], "--clear") == 0)
+        {
             fossil_io_printf("\033[H\033[J");
-        } else if (arg_is(argv[i], NULL, "help")    || arg_is(argv[i], NULL, "show")    ||
-                   arg_is(argv[i], NULL, "copy")    || arg_is(argv[i], NULL, "move")    ||
-                   arg_is(argv[i], NULL, "swap")    || arg_is(argv[i], NULL, "delete")  ||
-                   arg_is(argv[i], NULL, "create")  || arg_is(argv[i], NULL, "merge")   ||
-                   arg_is(argv[i], NULL, "search")  || arg_is(argv[i], NULL, "archive") ||
-                   arg_is(argv[i], NULL, "dedupe")  || arg_is(argv[i], NULL, "undo")    ||
-                   arg_is(argv[i], NULL, "rename")  ||
-                   arg_is(argv[i], NULL, "remove")  || arg_is(argv[i], NULL, "rewrite") ||
-                   arg_is(argv[i], NULL, "splite")) {
+        }
+        else if (arg_is(argv[i], NULL, "help") || arg_is(argv[i], NULL, "show") ||
+                 arg_is(argv[i], NULL, "copy") || arg_is(argv[i], NULL, "move") ||
+                 arg_is(argv[i], NULL, "swap") || arg_is(argv[i], NULL, "delete") ||
+                 arg_is(argv[i], NULL, "create") || arg_is(argv[i], NULL, "merge") ||
+                 arg_is(argv[i], NULL, "search") || arg_is(argv[i], NULL, "archive") ||
+                 arg_is(argv[i], NULL, "dedupe") || arg_is(argv[i], NULL, "undo") ||
+                 arg_is(argv[i], NULL, "rename") ||
+                 arg_is(argv[i], NULL, "remove") || arg_is(argv[i], NULL, "rewrite") ||
+                 arg_is(argv[i], NULL, "splite"))
+        {
             const char *command = argv[i];
 
-            if (arg_is(command, NULL, "help")) {
+            if (arg_is(command, NULL, "help"))
+            {
                 int examples = 0, ask = 0;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-e", "--examples")) examples = 1;
-                    else if (arg_is(argv[j], "-a", "--ask")) ask = 1;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-e", "--examples"))
+                        examples = 1;
+                    else if (arg_is(argv[j], "-a", "--ask"))
+                        ask = 1;
                 }
                 fossil_command_help(examples, ask);
-            } else if (arg_is(command, NULL, "show")) {
+            }
+            else if (arg_is(command, NULL, "show"))
+            {
                 int help = 0, all = 0, long_format = 0, human = 0, recursive = 0, time = 0, depth = 0;
                 const char *match = NULL, *size = NULL, *type = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-a", "--all")) all = 1;
-                    else if (arg_is(argv[j], "-l", "--long")) long_format = 1;
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
-                    else if (arg_is(argv[j], "-t", "--time")) time = 1;
-                    else if (arg_is(argv[j], NULL, "--human-readable") || arg_is(argv[j], NULL, "human-readable")) human = 1;
-                    else if (arg_is(argv[j], "-m", "--match") || arg_is(argv[j], NULL, "--match")) match = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-s", "--size")) size = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-T", "--type")) type = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-d", "--depth")) { const char *v = option_value(argc, argv, &j); if (v) depth = atoi(v); }
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-a", "--all"))
+                        all = 1;
+                    else if (arg_is(argv[j], "-l", "--long"))
+                        long_format = 1;
+                    else if (arg_is(argv[j], "-r", "--recursive"))
+                        recursive = 1;
+                    else if (arg_is(argv[j], "-t", "--time"))
+                        time = 1;
+                    else if (arg_is(argv[j], NULL, "--human-readable") || arg_is(argv[j], NULL, "human-readable"))
+                        human = 1;
+                    else if (arg_is(argv[j], "-m", "--match") || arg_is(argv[j], NULL, "--match"))
+                        match = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-s", "--size"))
+                        size = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-T", "--type"))
+                        type = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-d", "--depth"))
+                    {
+                        const char *v = option_value(argc, argv, &j);
+                        if (v)
+                            depth = atoi(v);
+                    }
                 }
                 fossil_command_show(help, all, long_format, human, recursive, time, match, size, type, depth);
-            } else if (arg_is(command, NULL, "copy")) {
+            }
+            else if (arg_is(command, NULL, "copy"))
+            {
                 int help = 0, recursive = 0, update = 0, parents = 0, checksum = 0, progress = 0, interactive = 0, force = 0;
                 const char *exclude = NULL, *include = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
-                    else if (arg_is(argv[j], "-u", "--update")) update = 1;
-                    else if (arg_is(argv[j], "-p", "--parents")) parents = 1;
-                    else if (arg_is(argv[j], "-c", "--checksum")) checksum = 1;
-                    else if (arg_is(argv[j], "-P", "--progress")) progress = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-x", "--exclude")) exclude = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-I", "--include")) include = option_value(argc, argv, &j);
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-r", "--recursive"))
+                        recursive = 1;
+                    else if (arg_is(argv[j], "-u", "--update"))
+                        update = 1;
+                    else if (arg_is(argv[j], "-p", "--parents"))
+                        parents = 1;
+                    else if (arg_is(argv[j], "-c", "--checksum"))
+                        checksum = 1;
+                    else if (arg_is(argv[j], "-P", "--progress"))
+                        progress = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-x", "--exclude"))
+                        exclude = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-I", "--include"))
+                        include = option_value(argc, argv, &j);
                 }
                 fossil_command_copy(help, recursive, update, parents, checksum, progress, interactive, force, exclude, include);
-            } else if (arg_is(command, NULL, "move")) {
+            }
+            else if (arg_is(command, NULL, "move"))
+            {
                 int help = 0, force = 0, interactive = 0, backup = 0, atomic = 0, progress = 0;
                 const char *exclude = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-b", "--backup")) backup = 1;
-                    else if (arg_is(argv[j], "-a", "--atomic")) atomic = 1;
-                    else if (arg_is(argv[j], "-P", "--progress")) progress = 1;
-                    else if (arg_is(argv[j], "-x", "--exclude")) exclude = option_value(argc, argv, &j);
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-b", "--backup"))
+                        backup = 1;
+                    else if (arg_is(argv[j], "-a", "--atomic"))
+                        atomic = 1;
+                    else if (arg_is(argv[j], "-P", "--progress"))
+                        progress = 1;
+                    else if (arg_is(argv[j], "-x", "--exclude"))
+                        exclude = option_value(argc, argv, &j);
                 }
                 fossil_command_move(help, force, interactive, backup, atomic, progress, exclude);
-            } else if (arg_is(command, NULL, "swap")) {
+            }
+            else if (arg_is(command, NULL, "swap"))
+            {
                 int help = 0, force = 0, interactive = 0, backup = 0, atomic = 0, no_cross = 0;
                 const char *temp = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-b", "--backup")) backup = 1;
-                    else if (arg_is(argv[j], "-a", "--atomic")) atomic = 1;
-                    else if (arg_is(argv[j], "-t", "--temp")) temp = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-n", "--no-cross-device")) no_cross = 1;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-b", "--backup"))
+                        backup = 1;
+                    else if (arg_is(argv[j], "-a", "--atomic"))
+                        atomic = 1;
+                    else if (arg_is(argv[j], "-t", "--temp"))
+                        temp = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-n", "--no-cross-device"))
+                        no_cross = 1;
                 }
                 fossil_command_swap(help, force, interactive, backup, atomic, temp, no_cross);
-            } else if (arg_is(command, NULL, "delete")) {
+            }
+            else if (arg_is(command, NULL, "delete"))
+            {
                 int help = 0, recursive = 0, force = 0, interactive = 0, trash = 0, wipe = 0, shred = 0, empty = 0;
                 const char *older = NULL, *larger = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-t", "--trash")) trash = 1;
-                    else if (arg_is(argv[j], "-w", "--wipe")) wipe = 1;
-                    else if (arg_is(argv[j], "-s", "--shred")) shred = 1;
-                    else if (arg_is(argv[j], "-o", "--older-than")) older = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-l", "--larger-than")) larger = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-e", "--empty")) empty = 1;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-r", "--recursive"))
+                        recursive = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-t", "--trash"))
+                        trash = 1;
+                    else if (arg_is(argv[j], "-w", "--wipe"))
+                        wipe = 1;
+                    else if (arg_is(argv[j], "-s", "--shred"))
+                        shred = 1;
+                    else if (arg_is(argv[j], "-o", "--older-than"))
+                        older = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-l", "--larger-than"))
+                        larger = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-e", "--empty"))
+                        empty = 1;
                 }
                 fossil_command_delete(help, recursive, force, interactive, trash, wipe, shred, older, larger, empty);
-            } else if (arg_is(command, NULL, "create")) {
-                int help = 0, parents = 0; const char *type = NULL, *mode = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-p", "--parents")) parents = 1;
-                    else if (arg_is(argv[j], "-T", "--type")) type = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-m", "--mode")) mode = option_value(argc, argv, &j);
+            }
+            else if (arg_is(command, NULL, "create"))
+            {
+                int help = 0, parents = 0;
+                const char *type = NULL, *mode = NULL;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-p", "--parents"))
+                        parents = 1;
+                    else if (arg_is(argv[j], "-T", "--type"))
+                        type = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-m", "--mode"))
+                        mode = option_value(argc, argv, &j);
                 }
                 fossil_command_create(help, parents, type, mode);
-            } else if (arg_is(command, NULL, "merge")) {
+            }
+            else if (arg_is(command, NULL, "merge"))
+            {
                 int help = 0, force = 0, interactive = 0, backup = 0, progress = 0;
                 const char *strategy = NULL, *exclude = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-b", "--backup")) backup = 1;
-                    else if (arg_is(argv[j], "-s", "--strategy")) strategy = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-P", "--progress")) progress = 1;
-                    else if (arg_is(argv[j], "-x", "--exclude")) exclude = option_value(argc, argv, &j);
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-b", "--backup"))
+                        backup = 1;
+                    else if (arg_is(argv[j], "-s", "--strategy"))
+                        strategy = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-P", "--progress"))
+                        progress = 1;
+                    else if (arg_is(argv[j], "-x", "--exclude"))
+                        exclude = option_value(argc, argv, &j);
                 }
                 fossil_command_merge(help, force, interactive, backup, strategy, progress, exclude);
-            } else if (arg_is(command, NULL, "search")) {
-                int help = 0, recursive = 0, ignore = 0, max_depth = 0;
+            }
+            else if (arg_is(command, NULL, "search"))
+            {
+                int help = 0, recursive = 0, ignore = 0, max_depth = 0, testing = 0;
                 const char *name = NULL, *content = NULL, *type = NULL, *size = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
-                    else if (arg_is(argv[j], "-n", "--name")) name = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-c", "--content")) content = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-i", "--ignore-case")) ignore = 1;
-                    else if (arg_is(argv[j], "-T", "--type")) type = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-s", "--size")) size = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-d", "--max-depth")) { const char *v = option_value(argc, argv, &j); if (v) max_depth = atoi(v); }
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                    {
+                        help = 1;
+                    }
+                    else if (arg_is(argv[j], "-r", "--recursive"))
+                    {
+                        recursive = 1;
+                    }
+                    else if (arg_is(argv[j], "-n", "--name"))
+                    {
+                        name = option_value(argc, argv, &j);
+                    }
+                    else if (arg_is(argv[j], "-c", "--content"))
+                    {
+                        content = option_value(argc, argv, &j);
+                    }
+                    else if (arg_is(argv[j], "-i", "--ignore-case"))
+                    {
+                        ignore = 1;
+                    }
+                    else if (arg_is(argv[j], NULL, "--testing"))
+                    {
+                        testing = 1;
+                    }
+                    else if (arg_is(argv[j], "-T", "--type"))
+                    {
+                        type = option_value(argc, argv, &j);
+                    }
+                    else if (arg_is(argv[j], "-s", "--size"))
+                    {
+                        size = option_value(argc, argv, &j);
+                    }
+                    else if (arg_is(argv[j], "-d", "--max-depth"))
+                    {
+                        const char *value = option_value(argc, argv, &j);
+                        if (value)
+                        {
+                            char *end = NULL;
+                            long depth = strtol(value, &end, 10);
+                            if (end != value && *end == '\0')
+                                max_depth = (int)depth;
+                        }
+                    }
                 }
-                fossil_command_search(help, recursive, name, content, ignore, type, size, max_depth);
-            } else if (arg_is(command, NULL, "archive")) {
+                fossil_command_search(testing, help, recursive, name, content, ignore, type, size, max_depth);
+            }
+            else if (arg_is(command, NULL, "archive"))
+            {
                 int help = 0, create = 0, extract = 0, list = 0, progress = 0;
                 const char *file = NULL, *compress = NULL, *exclude = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-c", "--create")) create = 1;
-                    else if (arg_is(argv[j], "-x", "--extract")) extract = 1;
-                    else if (arg_is(argv[j], "-l", "--list")) list = 1;
-                    else if (arg_is(argv[j], "-f", "--file")) file = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-p", "--progress")) progress = 1;
-                    else if (arg_is(argv[j], "-C", "--compress")) compress = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-X", "--exclude")) exclude = option_value(argc, argv, &j);
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-c", "--create"))
+                        create = 1;
+                    else if (arg_is(argv[j], "-x", "--extract"))
+                        extract = 1;
+                    else if (arg_is(argv[j], "-l", "--list"))
+                        list = 1;
+                    else if (arg_is(argv[j], "-f", "--file"))
+                        file = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-p", "--progress"))
+                        progress = 1;
+                    else if (arg_is(argv[j], "-C", "--compress"))
+                        compress = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-X", "--exclude"))
+                        exclude = option_value(argc, argv, &j);
                 }
                 fossil_command_archive(help, create, extract, list, file, progress, compress, exclude);
-            } else if (arg_is(command, NULL, "dedupe")) {
+            }
+            else if (arg_is(command, NULL, "dedupe"))
+            {
                 int help = 0, hash = 0, delete_files = 0, link = 0, interactive = 0;
                 const char *min_size = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-d", "--delete")) delete_files = 1;
-                    else if (arg_is(argv[j], NULL, "--hash") || arg_is(argv[j], "-H", NULL)) hash = 1;
-                    else if (arg_is(argv[j], "-l", "--link")) link = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-m", "--min-size")) min_size = option_value(argc, argv, &j);
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-d", "--delete"))
+                        delete_files = 1;
+                    else if (arg_is(argv[j], NULL, "--hash") || arg_is(argv[j], "-H", NULL))
+                        hash = 1;
+                    else if (arg_is(argv[j], "-l", "--link"))
+                        link = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-m", "--min-size"))
+                        min_size = option_value(argc, argv, &j);
                 }
                 fossil_command_dedupe(help, hash, delete_files, link, interactive, min_size);
-            } else if (arg_is(command, NULL, "undo")) {
-                int help = 0, last = 0, interactive = 0, list = 0; const char *file = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-l", "--last")) last = 1;
-                    else if (arg_is(argv[j], "-f", "--file")) file = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-L", "--list")) list = 1;
+            }
+            else if (arg_is(command, NULL, "undo"))
+            {
+                int help = 0, last = 0, interactive = 0, list = 0;
+                const char *file = NULL;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-l", "--last"))
+                        last = 1;
+                    else if (arg_is(argv[j], "-f", "--file"))
+                        file = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-L", "--list"))
+                        list = 1;
                 }
                 fossil_command_undo(help, last, file, interactive, list);
-            } else if (arg_is(command, NULL, "rename")) {
+            }
+            else if (arg_is(command, NULL, "rename"))
+            {
                 int help = 0, force = 0, interactive = 0, backup = 0, dry = 0;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-b", "--backup")) backup = 1;
-                    else if (arg_is(argv[j], "-n", "--dry-run")) dry = 1;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-b", "--backup"))
+                        backup = 1;
+                    else if (arg_is(argv[j], "-n", "--dry-run"))
+                        dry = 1;
                 }
                 fossil_command_rename(help, force, interactive, backup, dry);
-            } else if (arg_is(command, NULL, "remove")) {
+            }
+            else if (arg_is(command, NULL, "remove"))
+            {
                 int help = 0, recursive = 0, force = 0, interactive = 0, trash = 0, wipe = 0, empty = 0;
                 const char *larger = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-i", "--interactive")) interactive = 1;
-                    else if (arg_is(argv[j], "-t", "--trash")) trash = 1;
-                    else if (arg_is(argv[j], "-w", "--wipe")) wipe = 1;
-                    else if (arg_is(argv[j], "-l", "--larger-than")) larger = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-e", "--empty")) empty = 1;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-r", "--recursive"))
+                        recursive = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-i", "--interactive"))
+                        interactive = 1;
+                    else if (arg_is(argv[j], "-t", "--trash"))
+                        trash = 1;
+                    else if (arg_is(argv[j], "-w", "--wipe"))
+                        wipe = 1;
+                    else if (arg_is(argv[j], "-l", "--larger-than"))
+                        larger = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-e", "--empty"))
+                        empty = 1;
                 }
                 fossil_command_remove(help, recursive, force, interactive, trash, wipe, larger, empty);
-            } else if (arg_is(command, NULL, "rewrite")) {
+            }
+            else if (arg_is(command, NULL, "rewrite"))
+            {
                 int help = 0, append = 0, backup = 0, force = 0, permissions = 0;
                 const char *encoding = NULL;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-a", "--append")) append = 1;
-                    else if (arg_is(argv[j], "-b", "--backup")) backup = 1;
-                    else if (arg_is(argv[j], "-f", "--force")) force = 1;
-                    else if (arg_is(argv[j], "-e", "--encoding")) encoding = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-p", "--permissions")) permissions = 1;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-a", "--append"))
+                        append = 1;
+                    else if (arg_is(argv[j], "-b", "--backup"))
+                        backup = 1;
+                    else if (arg_is(argv[j], "-f", "--force"))
+                        force = 1;
+                    else if (arg_is(argv[j], "-e", "--encoding"))
+                        encoding = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-p", "--permissions"))
+                        permissions = 1;
                 }
                 fossil_command_rewrite(help, append, backup, force, encoding, permissions);
-            } else if (arg_is(command, NULL, "splite")) {
-                const char *lines = NULL, *bytes = NULL, *prefix = NULL; int number = 0, recursive = 0, help = 0;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-l", "--lines")) lines = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-n", "--number")) number = 1;
-                    else if (arg_is(argv[j], "-b", "--bytes")) bytes = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-p", "--prefix")) prefix = option_value(argc, argv, &j);
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
+            }
+            else if (arg_is(command, NULL, "splite"))
+            {
+                const char *lines = NULL, *bytes = NULL, *prefix = NULL;
+                int number = 0, recursive = 0, help = 0;
+                for (int j = i + 1; j < argc; ++j)
+                {
+                    if (arg_is(argv[j], "-h", "--help"))
+                        help = 1;
+                    else if (arg_is(argv[j], "-l", "--lines"))
+                        lines = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-n", "--number"))
+                        number = 1;
+                    else if (arg_is(argv[j], "-b", "--bytes"))
+                        bytes = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-p", "--prefix"))
+                        prefix = option_value(argc, argv, &j);
+                    else if (arg_is(argv[j], "-r", "--recursive"))
+                        recursive = 1;
                 }
                 fossil_command_splite(help, lines, number, bytes, prefix, recursive);
             }
             i = argc;
-        } else {
+        }
+        else
+        {
             fossil_ti_reason_t reason = {0};
             const char *suggested = fossil_it_magic_suggest_command(argv[i], valid_commands, num_commands, &reason);
             if (suggested)
