@@ -6,7 +6,7 @@ app_lib = static_library('shark-code',
         'app.c', 'magic.c',
     
         # command logic source
-        'archive.c', 'compare.c', 'copy.c', 'create.c', 'delete.c',
+        'archive.c', 'copy.c', 'create.c', 'delete.c',
         'dequeue.c', 'echo.c', 'help.c', 'merge.c',
         'move.c', 'remove.c', 'rename.c', 'rewrite.c', 'search.c',
         'show.c', 'splite.c', 'swap.c', 'undo.c'

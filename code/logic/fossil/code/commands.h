@@ -26,7 +26,6 @@
 #define FOSSIL_APP_COMMANDS_H
 
 #include "archive.h"
-#include "compare.h"
 #include "copy.h"
 #include "create.h"
 #include "delete.h"

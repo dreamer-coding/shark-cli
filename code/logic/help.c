@@ -35,7 +35,6 @@ int fossil_command_help(int examples, int ask)
         "| archive | Create, extract, or list archives | -h, -c, -x, -l, -f, -p, -C, -X | --help, --create, --extract, --list, --file, --progress, --compress, --exclude |",
         "| dedupe | Detect and handle duplicate files | -h, -d, -l, -i, -m | --help, --hash, --delete, --link, --interactive, --min-size |",
         "| undo | Revert previous file operations | -h, -l, -f, -i, -L | --help, --last, --file, --interactive, --list |",
-        "| compare | Compare files or directories | -h, -r, -i, -s, -b | --help, --recursive, --ignore-case, --summary, --brief |",
         "| rename | Rename files or directories | -h, -f, -i, -b, -n | --help, --force, --interactive, --backup, --dry-run |",
         "| remove | Remove files or directories | -h, -r, -f, -i, -t, -w, -l, -e | --help, --recursive, --force, --interactive, --trash, --wipe, --larger-than, --empty |",
         "| rewrite | Rewrite file content | -h, -a, -b, -f, -e, -p | --help, --append, --backup, --force, --encoding, --permissions |",
@@ -56,7 +55,6 @@ int fossil_command_help(int examples, int ask)
         "  shark archive --create --file release.tar.gz project/\n  shark archive --extract --file release.tar.gz\n  shark archive --list --file release.tar.gz",
         "  shark dedupe project/ --hash --min-size 1K\n  shark dedupe project/ --link --interactive",
         "  shark undo --last\n  shark undo --file notes.txt --interactive\n  shark undo --list",
-        "  shark compare a.txt b.txt\n  shark compare left/ right/ --recursive --summary",
         "  shark rename old.txt new.txt\n  shark rename project/ projects/ --backup --dry-run",
         "  shark remove temp/ --recursive --interactive\n  shark remove *.tmp --older-than 7d --trash",
         "  shark rewrite config.txt --append '\\noption=true'\n  shark rewrite data.txt --backup --encoding utf-8",
@@ -76,7 +74,7 @@ int fossil_command_help(int examples, int ask)
 
         static const char *const command_names[] = {
             "help", "show", "copy", "move", "swap", "delete", "create", "merge",
-            "search", "archive", "dedupe", "undo", "compare",
+            "search", "archive", "dedupe", "undo",
             "rename", "remove", "rewrite", "splite", "echo"
         };
 

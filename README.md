@@ -39,7 +39,6 @@ Shark CLI is a modern, all-in-one file and system administration power tool buil
 | `archive` | Create, extract, or list archives | `-h`, `-c`, `-x`, `-l`, `-f`, `-p`, `-C`, `-X` | `--help`, `--create`, `--extract`, `--list`, `--file`, `--progress`, `--compress`, `--exclude` |
 | `dedupe` | Detect and handle duplicate files | `-h`, `-d`, `-l`, `-i`, `-m` | `--help`, `--hash`, `--delete`, `--link`, `--interactive`, `--min-size` |
 | `undo` | Revert previous file operations | `-h`, `-l`, `-f`, `-i`, `-L` | `--help`, `--last`, `--file`, `--interactive`, `--list` |
-| `compare` | Compare files or directories | `-h`, `-r`, `-i`, `-s`, `-b` | `--help`, `--recursive`, `--ignore-case`, `--summary`, `--brief` |
 | `rename` | Rename files or directories | `-h`, `-f`, `-i`, `-b`, `-n` | `--help`, `--force`, `--interactive`, `--backup`, `--dry-run` |
 | `remove` | Remove files or directories | `-h`, `-r`, `-f`, `-i`, `-t`, `-w`, `-l`, `-e` | `--help`, `--recursive`, `--force`, `--interactive`, `--trash`, `--wipe`, `--larger-than`, `--empty` |
 | `rewrite` | Rewrite file content | `-h`, `-a`, `-b`, `-f`, `-e`, `-p` | `--help`, `--append`, `--backup`, `--force`, `--encoding`, `--permissions` |

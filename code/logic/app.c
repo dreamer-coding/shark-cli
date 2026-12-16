@@ -65,9 +65,6 @@ void show_commands(char* app_name) {
     fossil_io_printf("{cyan}  undo        Revert previous file operations{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -l, -f, -i, -L{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --last, --file, --interactive, --list{reset}\n");
-    fossil_io_printf("{cyan}  compare     Compare files or directories{reset}\n");
-    fossil_io_printf("{cyan}              Short: -h, -r, -i, -s, -b{reset}\n");
-    fossil_io_printf("{cyan}              Long: --help, --recursive, --ignore-case, --summary, --brief{reset}\n");
     fossil_io_printf("{cyan}  rename      Rename files or directories{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -f, -i, -b, -n{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --force, --interactive, --backup, --dry-run{reset}\n");
@@ -112,7 +109,7 @@ static const char *option_value(int argc, char **argv, int *index) {
 bool app_entry(int argc, char** argv) {
     const char *valid_commands[] = {
         "help", "show", "copy", "move", "swap", "delete", "create", "merge",
-        "search", "archive", "dedupe", "undo", "compare", "rename",
+        "search", "archive", "dedupe", "undo", "rename",
         "remove", "rewrite", "splite", "echo",
         "--help", "--version", "--name", "--verbose", "--color", "--clear"
     };
@@ -148,7 +145,7 @@ bool app_entry(int argc, char** argv) {
                    arg_is(argv[i], NULL, "create")  || arg_is(argv[i], NULL, "merge")   ||
                    arg_is(argv[i], NULL, "search")  || arg_is(argv[i], NULL, "archive") ||
                    arg_is(argv[i], NULL, "dedupe")  || arg_is(argv[i], NULL, "undo")    ||
-                   arg_is(argv[i], NULL, "compare") || arg_is(argv[i], NULL, "rename")  ||
+                   arg_is(argv[i], NULL, "rename")  ||
                    arg_is(argv[i], NULL, "remove")  || arg_is(argv[i], NULL, "rewrite") ||
                    arg_is(argv[i], NULL, "splite")  || arg_is(argv[i], NULL, "echo")) {
             const char *command = argv[i];
@@ -306,16 +303,6 @@ bool app_entry(int argc, char** argv) {
                     else if (arg_is(argv[j], "-L", "--list")) list = 1;
                 }
                 fossil_command_undo(help, last, file, interactive, list);
-            } else if (arg_is(command, NULL, "compare")) {
-                int help = 0, recursive = 0, ignore = 0, summary = 0, brief = 0;
-                for (int j = i + 1; j < argc; ++j) {
-                    if (arg_is(argv[j], "-h", "--help")) help = 1;
-                    else if (arg_is(argv[j], "-r", "--recursive")) recursive = 1;
-                    else if (arg_is(argv[j], "-i", "--ignore-case")) ignore = 1;
-                    else if (arg_is(argv[j], "-s", "--summary")) summary = 1;
-                    else if (arg_is(argv[j], "-b", "--brief")) brief = 1;
-                }
-                fossil_command_compare(help, recursive, ignore, summary, brief);
             } else if (arg_is(command, NULL, "rename")) {
                 int help = 0, force = 0, interactive = 0, backup = 0, dry = 0;
                 for (int j = i + 1; j < argc; ++j) {
