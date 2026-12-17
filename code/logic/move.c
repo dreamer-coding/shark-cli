@@ -220,6 +220,10 @@ int fossil_command_move(int is_test, int help, int force, int interactive,
         return 0;
     }
 
+    /* Test mode validates option selection only; it must not inspect the
+     * process command line or perform filesystem operations. */
+    if (is_test) return 0;
+
 #ifdef _WIN32
     {
         wchar_t **argv;

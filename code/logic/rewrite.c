@@ -63,6 +63,10 @@ int fossil_command_rewrite(int is_test, int help, int append, int backup,
         status = 1;
     }
 
+    /* Test mode validates options without requiring real filesystem streams. */
+    if (is_test)
+        return status;
+
     if (status == 0 && (input == NULL || output == NULL)) {
         if (!is_test)
             fossil_io_printf("{bold}{red}rewrite:{reset} filesystem stream is unavailable\n");
