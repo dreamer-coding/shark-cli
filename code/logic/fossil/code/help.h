@@ -32,6 +32,6 @@
  *        -e / --examples requests example usage.
  *        -a / --ask enables interactive or prompted help.
  */
-int fossil_command_help(int examples, int ask);
+int fossil_command_help(const char *query, int examples, int ask);
 
 #endif /* FOSSIL_APP_COMMANDS_H */
