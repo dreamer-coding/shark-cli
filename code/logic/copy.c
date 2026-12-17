@@ -250,13 +250,8 @@ int fossil_command_copy(int is_test, int help, int recursive, int update,
             return 1;
         progress = 0;
         interactive = 0;
-        fossil_io_filesys_file_t null_output;
-        if (fossil_io_filesys_file_open(&null_output, "/dev/null", "wb") == 0)
-        {
-            (void)dup2(fossil_io_filesys_file_handle(&null_output), STDOUT_FILENO);
-            (void)dup2(fossil_io_filesys_file_handle(&null_output), STDERR_FILENO);
-            fossil_io_filesys_file_close(&null_output);
-        }
+        (void)freopen("/dev/null", "wb", stdout);
+        (void)freopen("/dev/null", "wb", stderr);
     }
 #endif
     if (help)
