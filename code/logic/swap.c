@@ -290,7 +290,7 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
 
     if (no_cross_device) {
         struct stat sa, sb, st;
-        if (lstat(a, &sa) == 0 && lstat(b, &sb) == 0 && lstat(base, &st) == 0 &&
+        if (stat(a, &sa) == 0 && stat(b, &sb) == 0 && stat(base, &st) == 0 &&
             (sa.st_dev != sb.st_dev || sa.st_dev != st.st_dev || sb.st_dev != st.st_dev)) {
             fossil_io_fprintf(FOSSIL_STDERR, "swap: operands and temporary storage must be on the same device\n");
             fossil_swap_remove_tree(work);
