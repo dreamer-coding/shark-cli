@@ -11,6 +11,10 @@
  * Copyright (C) 2024 Fossil Logic. All rights reserved.
  * -----------------------------------------------------------------------------
  */
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "fossil/code/move.h"
 #include "fossil/io/regex.h"
 
@@ -141,10 +145,6 @@ static int fossil_move_remove(const char *path)
 static int fossil_move_copy_file(const char *src, const char *dst)
 {
 #ifndef _WIN32
-    int input = -1, output = -1, result = -1;
-    char buffer[16384];
-    struct stat before, opened;
-
     /* Fail closed where O_NOFOLLOW is unavailable instead of using the
      * path-based copy helper, which may follow a substituted source link. */
 #ifndef O_NOFOLLOW
@@ -152,6 +152,10 @@ static int fossil_move_copy_file(const char *src, const char *dst)
     (void)dst;
     return -1;
 #else
+    int input = -1, output = -1, result = -1;
+    char buffer[16384];
+    struct stat before, opened;
+
     if (lstat(src, &before) != 0 || !S_ISREG(before.st_mode)) return -1;
     input = open(src, O_RDONLY | O_NOFOLLOW);
     if (input < 0 || fstat(input, &opened) != 0 ||
