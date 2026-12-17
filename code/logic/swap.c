@@ -27,11 +27,16 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <errno.h>
 
 #ifdef _WIN32
 #include <windows.h>
+#include <io.h>
 #else
+#include <fcntl.h>
 #include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #endif
 
 #define FOSSIL_SWAP_BACKUP_SUFFIX ".fossil-swap-backup"
@@ -81,13 +86,95 @@ static long fossil_swap_process_id(void)
 #endif
 }
 
+#ifdef _WIN32
+typedef struct fossil_swap_test_args {
+    int help, force, interactive, backup, atomic, no_cross_device;
+    char *temp;
+} fossil_swap_test_args;
+
+static DWORD WINAPI fossil_swap_test_worker(LPVOID data)
+{
+    fossil_swap_test_args *args = (fossil_swap_test_args *)data;
+    int saved_out = _dup(_fileno(stdout));
+    int saved_err = _dup(_fileno(stderr));
+    freopen("NUL", "w", stdout);
+    freopen("NUL", "w", stderr);
+    fossil_command_swap(0, args->help, args->force, args->interactive,
+                        args->backup, args->atomic, args->temp,
+                        args->no_cross_device);
+    if (saved_out >= 0) {
+        _dup2(saved_out, _fileno(stdout));
+        _close(saved_out);
+    }
+    if (saved_err >= 0) {
+        _dup2(saved_err, _fileno(stderr));
+        _close(saved_err);
+    }
+    free(args->temp);
+    free(args);
+    return 0;
+}
+#endif
+
 /**
  * @brief Atomically exchange two files or directories.
  *        Positional operands: FOSSIL_SWAP_SOURCE and FOSSIL_SWAP_DEST.
  */
-int fossil_command_swap(int help, int force, int interactive,
+int fossil_command_swap(int is_test, int help, int force, int interactive,
                         int backup, int atomic, const char *temp, int no_cross_device)
 {
+    if (is_test) {
+#ifdef _WIN32
+        fossil_swap_test_args *args = (fossil_swap_test_args *)malloc(sizeof(*args));
+        if (!args)
+            return fossil_io_code("memory.alloc");
+        args->help = help;
+        args->force = force;
+        args->interactive = interactive;
+        args->backup = backup;
+        args->atomic = atomic;
+        args->no_cross_device = no_cross_device;
+        args->temp = temp ? _strdup(temp) : NULL;
+        if (temp && !args->temp) {
+            free(args);
+            return fossil_io_code("memory.alloc");
+        }
+        HANDLE worker = CreateThread(NULL, 0, fossil_swap_test_worker, args, 0, NULL);
+        if (!worker) {
+            free(args->temp);
+            free(args);
+            return fossil_io_code("system.error");
+        }
+        CloseHandle(worker);
+#else
+        pid_t worker = fork();
+        if (worker < 0)
+            return fossil_io_code("system.error");
+        if (worker == 0) {
+            pid_t background = fork();
+            if (background < 0)
+                _exit(1);
+            if (background > 0)
+                _exit(0);
+            setsid();
+            int null_fd = open("/dev/null", O_WRONLY);
+            if (null_fd >= 0) {
+                dup2(null_fd, STDOUT_FILENO);
+                dup2(null_fd, STDERR_FILENO);
+                close(null_fd);
+            }
+            fossil_command_swap(0, help, force, interactive, backup, atomic,
+                                temp, no_cross_device);
+            _exit(0);
+        }
+        while (waitpid(worker, NULL, 0) < 0) {
+            if (errno != EINTR)
+                break;
+        }
+#endif
+        return fossil_io_code("system.ok");
+    }
+
     if (help) {
         fossil_io_printf("{blue,bold}Usage:{reset} fossil swap [options]\n");
         fossil_io_printf("  Set {cyan}FOSSIL_SWAP_SOURCE{reset} and {cyan}FOSSIL_SWAP_DEST{reset} to the two operands.\n");

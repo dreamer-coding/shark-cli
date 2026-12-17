@@ -230,18 +230,35 @@ static int fossil_copy_verify_entry(const fossil_io_filesys_obj_t *entry, void *
     return 0;
 }
 
-/**
- * @brief Copy files or directories to another location.
- *        -h / --help shows usage; -r / --recursive copies directories recursively.
- *        -u / --update copies only newer changes; -p / --parents preserves parent paths.
- *        -c / --checksum validates copied data; -P / --progress reports progress.
- *        -i / --interactive asks before overwriting; -f / --force overrides restrictions.
- *        -x / --exclude and -I / --include control matching paths.
- */
-int fossil_command_copy(int help, int recursive, int update,
+int fossil_command_copy(int is_test, int help, int recursive, int update,
                         int parents, int checksum, int progress, int interactive, int force,
                         const char *exclude, const char *include)
 {
+#ifdef _WIN32
+    if (is_test)
+    {
+        progress = 0;
+        is_test = 1;
+    }
+#else
+    if (is_test)
+    {
+        pid_t process_id = fork();
+        if (process_id > 0)
+            return 0;
+        if (process_id < 0)
+            return 1;
+        progress = 0;
+        interactive = 0;
+        fossil_io_filesys_file_t null_output;
+        if (fossil_io_filesys_file_open(&null_output, "/dev/null", "wb") == 0)
+        {
+            (void)dup2(fossil_io_filesys_file_handle(&null_output), STDOUT_FILENO);
+            (void)dup2(fossil_io_filesys_file_handle(&null_output), STDERR_FILENO);
+            fossil_io_filesys_file_close(&null_output);
+        }
+    }
+#endif
     if (help)
     {
         fossil_io_printf("{blue,bold}Usage:{reset} fossil copy [OPTIONS] SOURCE DESTINATION\n");

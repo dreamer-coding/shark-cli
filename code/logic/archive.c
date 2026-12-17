@@ -25,7 +25,10 @@
 #endif
 #endif
 
-static void archive_print_help(void) {
+static void archive_print_help(int is_test) {
+    if (is_test)
+        return;
+
     fossil_io_printf("{blue,bold}Usage:{reset} shark archive [options]\n");
     fossil_io_printf("  {cyan}-h, --help{reset}             Show this help\n");
     fossil_io_printf("  {cyan}-c, --create{reset}           Create an archive\n");
@@ -96,16 +99,13 @@ static fossil_io_archive_compression_t archive_compression_level(const char *com
     return FOSSIL_IO_COMPRESSION_MAXIMUM;
 }
 
-/**
- * @brief Create, extract, or list archive files.
- */
-int fossil_command_archive(int help, int create, int extract,
+int fossil_command_archive(int is_test, int help, int create, int extract,
                            int list, const char *file, int progress, const char *compress,
                            const char *exclude) {
     char archive_path[FOSSIL_FILESYS_MAX_PATH];
 
     if (help) {
-        archive_print_help();
+        archive_print_help(is_test);
         return 0;
     }
 

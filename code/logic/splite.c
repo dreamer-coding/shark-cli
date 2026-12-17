@@ -20,12 +20,6 @@
 #include <limits.h>
 #include <stddef.h>
 
-/**
- * @brief Split standard input into smaller pieces.
- *        -h / --help shows usage; -l / --lines and -n / --number set line-based splitting.
- *        -b / --bytes specifies byte-based splitting; -p / --prefix sets output names.
- *        -r / --recursive creates missing parent directories for output files.
- */
 static long splite_parse_size(const char *text)
 {
     char *end = NULL;
@@ -63,7 +57,7 @@ static long splite_parse_size(const char *text)
     return (long)value;
 }
 
-static fossil_io_filesys_file_t *splite_open_part(const char *prefix, unsigned long part)
+static fossil_io_filesys_file_t *splite_open_part(const char *prefix, unsigned long part, int is_test)
 {
     char suffix[16];
     cstring name;
@@ -87,13 +81,15 @@ static fossil_io_filesys_file_t *splite_open_part(const char *prefix, unsigned l
 
     name = fossil_io_cstring_concat(prefix ? prefix : "x", suffix);
     if (!name) {
-        fossil_io_printf("{bold,red}splite:{reset} cannot allocate output name\n");
+        if (!is_test)
+            fossil_io_printf("{bold,red}splite:{reset} cannot allocate output name\n");
         return NULL;
     }
 
     out = (fossil_io_filesys_file_t *)fossil_sys_memory_calloc(1, sizeof(*out));
     if (!out || fossil_io_filesys_file_open(out, name, "wb") != 0) {
-        fossil_io_printf("{bold,red}splite:{reset} cannot create '%s': %s\n", name, strerror(errno));
+        if (!is_test)
+            fossil_io_printf("{bold,red}splite:{reset} cannot create '%s': %s\n", name, strerror(errno));
         fossil_io_cstring_free(name);
         fossil_sys_memory_free(out);
         return NULL;
@@ -114,7 +110,7 @@ static int splite_close_part(fossil_io_filesys_file_t **out)
     return status;
 }
 
-int fossil_command_splite(int help, const char *lines,
+int fossil_command_splite(int is_test, int help, const char *lines,
                           int number, const char *bytes, const char *prefix, int recursive)
 {
     unsigned char buffer[65536];
@@ -126,7 +122,8 @@ int fossil_command_splite(int help, const char *lines,
     fossil_io_filesys_file_t *input = FOSSIL_STDIN;
 
     if (help) {
-        fossil_io_printf("{blue,bold}Usage:{reset} splite [OPTIONS]\n"
+        if (!is_test)
+            fossil_io_printf("{blue,bold}Usage:{reset} splite [OPTIONS]\n"
                          "  {cyan}-l, --lines COUNT{reset}   split after COUNT lines\n"
                          "  {cyan}-n, --number COUNT{reset}  split into COUNT chunks (line mode)\n"
                          "  {cyan}-b, --bytes SIZE{reset}    split after SIZE bytes (K, M, G)\n"
@@ -136,7 +133,8 @@ int fossil_command_splite(int help, const char *lines,
     }
 
     if (!input) {
-        fossil_io_printf("{bold,red}splite:{reset} standard input is unavailable\n");
+        if (!is_test)
+            fossil_io_printf("{bold,red}splite:{reset} standard input is unavailable\n");
         return 1;
     }
 
@@ -146,14 +144,16 @@ int fossil_command_splite(int help, const char *lines,
         int directory_status;
 
         if (fossil_io_filesys_dirname(output_prefix, directory, sizeof(directory)) != 0) {
-            fossil_io_printf("{bold,red}splite:{reset} cannot determine output directory for '%s'\n", output_prefix);
+            if (!is_test)
+                fossil_io_printf("{bold,red}splite:{reset} cannot determine output directory for '%s'\n", output_prefix);
             return 1;
         }
         if (directory[0] != '\0') {
             directory_status = fossil_io_filesys_dir_exists(directory);
             if (directory_status < 0 ||
                 (directory_status == 0 && fossil_io_filesys_dir_create(directory, true) != 0)) {
-                fossil_io_printf("{bold,red}splite:{reset} cannot create output directory '%s'\n", directory);
+                if (!is_test)
+                    fossil_io_printf("{bold,red}splite:{reset} cannot create output directory '%s'\n", directory);
                 return 1;
             }
         }
@@ -162,11 +162,12 @@ int fossil_command_splite(int help, const char *lines,
     if (bytes && *bytes) {
         limit = splite_parse_size(bytes);
         if (limit <= 0) {
-            fossil_io_printf("{bold,red}splite:{reset} invalid byte size '%s'\n", bytes);
+            if (!is_test)
+                fossil_io_printf("{bold,red}splite:{reset} invalid byte size '%s'\n", bytes);
             return 1;
         }
 
-        out = splite_open_part(prefix, part++);
+        out = splite_open_part(prefix, part++, is_test);
         if (!out)
             return 1;
 
@@ -180,7 +181,7 @@ int fossil_command_splite(int help, const char *lines,
                         out = NULL;
                         status = 1;
                     } else {
-                        out = splite_open_part(prefix, part++);
+                        out = splite_open_part(prefix, part++, is_test);
                         if (!out)
                             status = 1;
                         else
@@ -190,7 +191,8 @@ int fossil_command_splite(int help, const char *lines,
 
                 if (status == 0) {
                     if (fossil_io_filesys_file_write(out, &buffer[i], 1, 1) != 1) {
-                        fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
+                        if (!is_test)
+                            fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
                         status = 1;
                     } else {
                         ++used;
@@ -204,7 +206,8 @@ int fossil_command_splite(int help, const char *lines,
     } else {
         limit = splite_parse_size(lines);
         if (limit < 0) {
-            fossil_io_printf("{bold,red}splite:{reset} invalid line count '%s'\n", lines ? lines : "");
+            if (!is_test)
+                fossil_io_printf("{bold,red}splite:{reset} invalid line count '%s'\n", lines ? lines : "");
             return 1;
         }
 
@@ -223,7 +226,8 @@ int fossil_command_splite(int help, const char *lines,
                     size_t new_capacity = data_capacity ? data_capacity * 2 : 65536;
                     unsigned char *new_data = (unsigned char *)fossil_sys_memory_realloc(data, new_capacity);
                     if (!new_data) {
-                        fossil_io_printf("{bold,red}splite:{reset} out of memory\n");
+                        if (!is_test)
+                            fossil_io_printf("{bold,red}splite:{reset} out of memory\n");
                         fossil_sys_memory_free(data);
                         return 1;
                     }
@@ -246,7 +250,8 @@ int fossil_command_splite(int help, const char *lines,
                 ++logical_lines;
 
             if (number > INT_MAX) {
-                fossil_io_printf("{bold,red}splite:{reset} chunk count is too large\n");
+                if (!is_test)
+                    fossil_io_printf("{bold,red}splite:{reset} chunk count is too large\n");
                 fossil_sys_memory_free(data);
                 return 1;
             }
@@ -303,19 +308,21 @@ int fossil_command_splite(int help, const char *lines,
                         end = data_size;
                 }
 
-                out = splite_open_part(prefix, chunk);
+                out = splite_open_part(prefix, chunk, is_test);
                 if (!out) {
                     fossil_sys_memory_free(data);
                     return 1;
                 }
                 if (end > start && fossil_io_filesys_file_write(out, data + start, 1, end - start) != end - start) {
-                    fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
+                    if (!is_test)
+                        fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
                     splite_close_part(&out);
                     fossil_sys_memory_free(data);
                     return 1;
                 }
                 if (splite_close_part(&out) != 0) {
-                    fossil_io_printf("{bold,red}splite:{reset} error closing output: %s\n", strerror(errno));
+                    if (!is_test)
+                        fossil_io_printf("{bold,red}splite:{reset} error closing output: %s\n", strerror(errno));
                     fossil_sys_memory_free(data);
                     return 1;
                 }
@@ -328,7 +335,7 @@ int fossil_command_splite(int help, const char *lines,
         if (limit == 0)
             limit = 1000L;
 
-        out = splite_open_part(prefix, part++);
+        out = splite_open_part(prefix, part++, is_test);
         if (!out)
             return 1;
 
@@ -348,7 +355,7 @@ int fossil_command_splite(int help, const char *lines,
                             status = 1;
                             break;
                         }
-                        out = splite_open_part(prefix, part++);
+                        out = splite_open_part(prefix, part++, is_test);
                         if (!out) {
                             status = 1;
                             break;
@@ -358,7 +365,8 @@ int fossil_command_splite(int help, const char *lines,
                     }
 
                     if (fossil_io_filesys_file_write(out, &c, 1, 1) != 1) {
-                        fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
+                        if (!is_test)
+                            fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
                         status = 1;
                     } else if (c == '\n') {
                         ++used;

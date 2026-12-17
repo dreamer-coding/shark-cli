@@ -21,8 +21,11 @@
 #include <errno.h>
 #include <string.h>
 
-static void fossil_print_create_help(void)
+static void fossil_print_create_help(int is_test)
 {
+    if (is_test)
+        return;
+
     fossil_io_printf("{blue,bold}Usage:{reset} fossil create [options] <path>\n");
     fossil_io_printf("  {cyan}-h, --help{reset}       Show this help message\n");
     fossil_io_printf("  {cyan}-p, --parents{reset}    Create missing parent directories\n");
@@ -47,7 +50,7 @@ static int fossil_parse_mode(const char *text, unsigned int *mode)
     return 0;
 }
 
-int fossil_command_create(int help, int parents,
+int fossil_command_create(int is_test, int help, int parents,
                           const char *type, const char *mode)
 {
     const char *path = type;

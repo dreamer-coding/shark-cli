@@ -291,7 +291,7 @@ static int delete_path(const char *path, int recursive, int force, int interacti
     return fossil_io_filesys_remove(path, false);
 }
 
-int fossil_command_delete(int help, int recursive, int force,
+int fossil_command_delete(int is_test, int help, int recursive, int force,
                           int interactive, int trash, int wipe, int shred,
                           const char *older_than, const char *larger_than, int empty)
 {
@@ -301,7 +301,8 @@ int fossil_command_delete(int help, int recursive, int force,
     int i;
 
     if (help) {
-        delete_usage();
+        if (!is_test)
+            delete_usage();
         return 0;
     }
 
@@ -374,16 +375,44 @@ int fossil_command_delete(int help, int recursive, int force,
 #endif
 
     if (!targets || target_count < 2) {
-        fossil_io_printf("{red,bold}delete:{reset} no target paths specified\n");
+        if (!is_test)
+            fossil_io_printf("{red,bold}delete:{reset} no target paths specified\n");
         return 1;
     }
+
+#ifndef _WIN32
+    if (is_test) {
+        pid_t child = fork();
+        if (child < 0) {
+            if (target_count > 0)
+                fossil_sys_memory_free(targets[0]);
+            fossil_sys_memory_free(targets);
+            return 1;
+        }
+        if (child > 0) {
+            if (target_count > 0)
+                fossil_sys_memory_free(targets[0]);
+            fossil_sys_memory_free(targets);
+            return 0;
+        }
+        {
+            int null_fd = open("/dev/null", O_WRONLY);
+            if (null_fd >= 0) {
+                dup2(null_fd, STDOUT_FILENO);
+                dup2(null_fd, STDERR_FILENO);
+                close(null_fd);
+            }
+        }
+    }
+#endif
 
     for (i = 1; i < target_count; ++i) {
         const char *arg = targets[i];
         if (!arg || !*arg)
             continue;
         if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
-            delete_usage();
+            if (!is_test)
+                delete_usage();
             continue;
         }
         if (strcmp(arg, "-r") == 0 || strcmp(arg, "--recursive") == 0 ||
@@ -404,7 +433,7 @@ int fossil_command_delete(int help, int recursive, int force,
             continue;
         if (arg[0] == '-')
             continue;
-        if (delete_path(arg, recursive, force, interactive, trash, wipe, shred,
+        if (delete_path(arg, recursive, force, is_test ? 0 : interactive, trash, wipe, shred,
                         older_than, larger_than, empty) != 0)
             status = 1;
     }

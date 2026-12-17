@@ -102,9 +102,12 @@ static int dequeue_collect(const fossil_io_filesys_obj_t *obj, void *user_data)
     return 0;
 }
 
-static int dequeue_confirm(const char *action, const char *path)
+static int dequeue_confirm(int is_test, const char *action, const char *path)
 {
     char answer[16];
+
+    if (is_test)
+        return 1;
 
     fossil_io_printf("{yellow}%s duplicate '{bold}%s{reset}{yellow}'? [y/N] {reset}",
                      action, path);
@@ -114,14 +117,7 @@ static int dequeue_confirm(const char *action, const char *path)
     return answer[0] == 'y' || answer[0] == 'Y';
 }
 
-/**
- * @brief Detect duplicate files and optionally handle them.
- *        -h / --help shows usage; -d / --hash enables hashing for duplicate detection.
- *        -l / --link replaces duplicates with links; -i / --interactive asks before actions.
- *        -m / --min-size defines the smallest file considered.
- *        --delete is represented by the delete_files argument.
- */
-int fossil_command_dedupe(int help, int hash, int delete_files,
+int fossil_command_dedupe(int is_test, int help, int hash, int delete_files,
                           int link, int interactive, const char *min_size)
 {
     dequeue_scan scan;
@@ -129,15 +125,17 @@ int fossil_command_dedupe(int help, int hash, int delete_files,
     size_t j;
 
     if (help) {
-        fossil_io_printf("{blue,bold}Usage:{reset} fossil dedupe [options]\n");
-        fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
-        fossil_io_printf("  {cyan}-d, --hash{reset}              Use SHA-256 hashes for duplicate detection\n");
-        fossil_io_printf("  {cyan}-l, --link{reset}              Replace duplicates with links\n");
-        fossil_io_printf("  {cyan}-i, --interactive{reset}       Ask before deleting or linking\n");
-        fossil_io_printf("  {cyan}-m, --min-size SIZE{reset}     Minimum file size (K, M, or G)\n");
-        fossil_io_printf("  {cyan}--delete{reset}                Delete duplicate files\n");
-        fossil_io_printf("  Recursively find duplicate files in the current directory.\n");
-        fossil_io_printf("  SIZE may end with K, M, or G (default: 0 bytes).\n");
+        if (!is_test) {
+            fossil_io_printf("{blue,bold}Usage:{reset} fossil dedupe [options]\n");
+            fossil_io_printf("  {cyan}-h, --help{reset}              Show this help\n");
+            fossil_io_printf("  {cyan}-d, --hash{reset}              Use SHA-256 hashes for duplicate detection\n");
+            fossil_io_printf("  {cyan}-l, --link{reset}              Replace duplicates with links\n");
+            fossil_io_printf("  {cyan}-i, --interactive{reset}       Ask before deleting or linking\n");
+            fossil_io_printf("  {cyan}-m, --min-size SIZE{reset}     Minimum file size (K, M, or G)\n");
+            fossil_io_printf("  {cyan}--delete{reset}                Delete duplicate files\n");
+            fossil_io_printf("  Recursively find duplicate files in the current directory.\n");
+            fossil_io_printf("  SIZE may end with K, M, or G (default: 0 bytes).\n");
+        }
         return 0;
     }
 
@@ -148,7 +146,8 @@ int fossil_command_dedupe(int help, int hash, int delete_files,
     scan.use_hash = hash;
 
     if (fossil_io_filesys_dir_walk(".", dequeue_collect, &scan) != 0) {
-        fossil_io_printf("{red}dedupe: unable to scan the current directory{reset}\n");
+        if (!is_test)
+            fossil_io_printf("{red}dedupe: unable to scan the current directory{reset}\n");
         dequeue_free_files(scan.files, scan.count);
         return 1;
     }
@@ -176,30 +175,35 @@ int fossil_command_dedupe(int help, int hash, int delete_files,
             if (!duplicate)
                 continue;
 
-            fossil_io_printf("{cyan}Duplicate:{reset} '%s' and '%s'\n",
-                             scan.files[i].path, scan.files[j].path);
+            if (!is_test)
+                fossil_io_printf("{cyan}Duplicate:{reset} '%s' and '%s'\n",
+                                 scan.files[i].path, scan.files[j].path);
 
             if (delete_files) {
-                if (!interactive || dequeue_confirm("Delete", scan.files[j].path)) {
-                    if (fossil_io_filesys_remove(scan.files[j].path, false) == 0)
-                        fossil_io_printf("{green}Deleted:{reset} '%s'\n",
-                                         scan.files[j].path);
-                    else
+                if (!interactive || dequeue_confirm(is_test, "Delete", scan.files[j].path)) {
+                    if (fossil_io_filesys_remove(scan.files[j].path, false) == 0) {
+                        if (!is_test)
+                            fossil_io_printf("{green}Deleted:{reset} '%s'\n",
+                                             scan.files[j].path);
+                    } else if (!is_test) {
                         fossil_io_printf("{red}dedupe: cannot delete '%s'{reset}\n",
                                          scan.files[j].path);
+                    }
                 }
             } else if (link) {
-                if (!interactive || dequeue_confirm("Link", scan.files[j].path)) {
+                if (!interactive || dequeue_confirm(is_test, "Link", scan.files[j].path)) {
                     if (fossil_io_filesys_remove(scan.files[j].path, false) != 0)
                         continue;
                     if (fossil_io_filesys_link_create(scan.files[i].path,
                                                        scan.files[j].path,
-                                                       false) != 0)
-                        fossil_io_printf("{red}dedupe: cannot link '%s' to '%s'{reset}\n",
-                                         scan.files[j].path, scan.files[i].path);
-                    else
+                                                       false) != 0) {
+                        if (!is_test)
+                            fossil_io_printf("{red}dedupe: cannot link '%s' to '%s'{reset}\n",
+                                             scan.files[j].path, scan.files[i].path);
+                    } else if (!is_test) {
                         fossil_io_printf("{green}Linked:{reset} '%s' -> '%s'\n",
                                          scan.files[j].path, scan.files[i].path);
+                    }
                 }
             }
         }

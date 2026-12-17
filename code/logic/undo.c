@@ -94,9 +94,12 @@ static int undo_read_line(fossil_io_filesys_file_t *file, char *line,
     return fossil_io_code("system.ok");
 }
 
-static int undo_confirm(void)
+static int undo_confirm(int is_test)
 {
     char answer[16];
+
+    if (is_test)
+        return 1;
 
     fossil_io_printf("{bold}Undo this operation? [y/N]{reset} ");
     if (!fgets(answer, sizeof(answer), stdin))
@@ -212,7 +215,7 @@ static int undo_apply_line(char *line)
  *        -f / --file selects a specific file; -i / --interactive asks before reverting.
  *        -L / --list lists available operations that can be undone.
  */
-int fossil_command_undo(int help, int last, const char *file,
+int fossil_command_undo(int is_test, int help, int last, const char *file,
                         int interactive, int list)
 {
     const char *path;
@@ -221,29 +224,34 @@ int fossil_command_undo(int help, int last, const char *file,
     char *selected = NULL;
 
     if (help) {
-        fossil_io_printf("{blue,bold}Usage:{reset} fossil undo [options]\n");
-        fossil_io_printf("  {cyan}-h, --help{reset}          Show this help message\n");
-        fossil_io_printf("  {cyan}-l, --last{reset}          Undo the latest operation\n");
-        fossil_io_printf("  {cyan}-f, --file FILE{reset}     Undo operations for FILE\n");
-        fossil_io_printf("  {cyan}-i, --interactive{reset}   Ask before undoing each operation\n");
-        fossil_io_printf("  {cyan}-L, --list{reset}          List undoable operations\n");
+        if (!is_test) {
+            fossil_io_printf("{blue,bold}Usage:{reset} fossil undo [options]\n");
+            fossil_io_printf("  {cyan}-h, --help{reset}          Show this help message\n");
+            fossil_io_printf("  {cyan}-l, --last{reset}          Undo the latest operation\n");
+            fossil_io_printf("  {cyan}-f, --file FILE{reset}     Undo operations for FILE\n");
+            fossil_io_printf("  {cyan}-i, --interactive{reset}   Ask before undoing each operation\n");
+            fossil_io_printf("  {cyan}-L, --list{reset}          List undoable operations\n");
+        }
         return 0;
     }
 
     path = undo_log_path();
     memset(&log, 0, sizeof(log));
     if (fossil_io_filesys_file_open(&log, path, "rb") != 0) {
-        fossil_io_printf("{yellow}No undoable operations found.{reset}\n");
+        if (!is_test)
+            fossil_io_printf("{yellow}No undoable operations found.{reset}\n");
         return 0;
     }
 
     if (list) {
-        fossil_io_printf("{bold}Undoable operations:{reset}\n");
+        if (!is_test)
+            fossil_io_printf("{bold}Undoable operations:{reset}\n");
         while (undo_read_line(&log, line, sizeof(line)) > 0) {
             undo_trim(line);
             if (line[0] && line[0] != '#' &&
                     (!file || fossil_io_cstring_contains(line, file)))
-                fossil_io_printf("  {cyan}%s{reset}\n", line);
+                if (!is_test)
+                    fossil_io_printf("  {cyan}%s{reset}\n", line);
         }
         fossil_io_filesys_file_close(&log);
         return 0;
@@ -275,15 +283,17 @@ int fossil_command_undo(int help, int last, const char *file,
                 continue;
             }
 
-            if (interactive && !undo_confirm()) {
+            if (interactive && !undo_confirm(is_test)) {
                 fossil_io_cstring_free(trimmed);
                 continue;
             }
 
-            if (undo_apply_line(trimmed) == 0)
-                fossil_io_printf("Undid operation: %s\n", trimmed);
-            else
+            if (undo_apply_line(trimmed) == 0) {
+                if (!is_test)
+                    fossil_io_printf("Undid operation: %s\n", trimmed);
+            } else if (!is_test) {
                 fossil_io_fprintf(FOSSIL_STDERR, "Could not undo operation: %s\n", trimmed);
+            }
             fossil_io_cstring_free(trimmed);
         }
         fossil_io_filesys_file_close(&log);
@@ -292,19 +302,22 @@ int fossil_command_undo(int help, int last, const char *file,
 
     fossil_io_filesys_file_close(&log);
     if (!selected) {
-        fossil_io_printf("No matching undo operation found.\n");
+        if (!is_test)
+            fossil_io_printf("No matching undo operation found.\n");
         return 1;
     }
 
-    if (interactive && !undo_confirm()) {
+    if (interactive && !undo_confirm(is_test)) {
         fossil_io_cstring_free(selected);
         return 0;
     }
 
-    if (undo_apply_line(selected) == 0)
-        fossil_io_printf("Undid operation: %s\n", selected);
-    else {
-        fossil_io_fprintf(FOSSIL_STDERR, "Could not undo operation: %s\n", selected);
+    if (undo_apply_line(selected) == 0) {
+        if (!is_test)
+            fossil_io_printf("Undid operation: %s\n", selected);
+    } else {
+        if (!is_test)
+            fossil_io_fprintf(FOSSIL_STDERR, "Could not undo operation: %s\n", selected);
         fossil_io_cstring_free(selected);
         return 1;
     }

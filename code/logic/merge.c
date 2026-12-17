@@ -19,13 +19,7 @@ static int fossil_merge_streq_ci(const char *left, const char *right)
            fossil_io_cstring_iequals(left, right);
 }
 
-/**
- * @brief Merge multiple files or directories according to a selected strategy.
- *        -h / --help shows usage; -f / --force and -i / --interactive control conflicts.
- *        -b / --backup preserves existing data; -s / --strategy selects merge behavior.
- *        -P / --progress reports progress; -x / --exclude filters excluded paths.
- */
-int fossil_command_merge(int help, int force, int interactive,
+int fossil_command_merge(int is_test, int help, int force, int interactive,
                          int backup, const char *strategy, int progress, const char *exclude)
 {
     static const char usage[] =
@@ -39,12 +33,14 @@ int fossil_command_merge(int help, int force, int interactive,
         "  {cyan}-x, --exclude PATTERN{reset}   Filter excluded paths\n";
 
     if (help) {
-        fossil_io_puts(usage);
+        if (!is_test)
+            fossil_io_puts(usage);
         return 0;
     }
 
     if (force && interactive) {
-        fossil_io_printf("{red}merge: --force and --interactive cannot be used together{reset}\n");
+        if (!is_test)
+            fossil_io_printf("{red}merge: --force and --interactive cannot be used together{reset}\n");
         return 1;
     }
 
@@ -55,23 +51,26 @@ int fossil_command_merge(int help, int force, int interactive,
         !fossil_merge_streq_ci(strategy, "theirs") &&
         !fossil_merge_streq_ci(strategy, "union") &&
         !fossil_merge_streq_ci(strategy, "skip") ) {
-        fossil_io_printf("{red}merge: unknown merge strategy '%s' (expected ours, theirs, union, or skip){reset}\n",
-                         strategy);
+        if (!is_test)
+            fossil_io_printf("{red}merge: unknown merge strategy '%s' (expected ours, theirs, union, or skip){reset}\n",
+                             strategy);
         return 1;
     }
 
-    fossil_io_printf("merge: conflict policy: %s; strategy: %s\n",
-                     force ? "force" : (interactive ? "interactive" : "default"),
-                     strategy);
+    if (!is_test)
+        fossil_io_printf("merge: conflict policy: %s; strategy: %s\n",
+                         force ? "force" : (interactive ? "interactive" : "default"),
+                         strategy);
 
-    if (progress)
+    if (progress && !is_test)
         fossil_io_printf("{cyan}merge: progress reporting enabled{reset}\n");
-    if (backup)
+    if (backup && !is_test)
         fossil_io_printf("{cyan}merge: backup mode enabled{reset}\n");
-    if (exclude != NULL && *exclude != '\0')
+    if (exclude != NULL && *exclude != '\0' && !is_test)
         fossil_io_printf("merge: exclude filter configured: %s\n", exclude);
 
     /* The command parser supplies merge operands separately from this API. */
-    fossil_io_printf("{red}merge: no source or destination operands are available to this command implementation{reset}\n");
+    if (!is_test)
+        fossil_io_printf("{red}merge: no source or destination operands are available to this command implementation{reset}\n");
     return 1;
 }

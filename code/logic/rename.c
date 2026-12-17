@@ -13,12 +13,8 @@
  */
 #include "fossil/code/rename.h"
 
-/**
- * @brief Rename files or directories.
- *        -h / --help shows usage; -f / --force and -i / --interactive control replacement.
- *        -b / --backup preserves the existing target; -n / --dry-run previews changes only.
- */
-int fossil_command_rename(int help, int force, int interactive,
+
+int fossil_command_rename(int is_test, int help, int force, int interactive,
                           int backup, int dry_run)
 {
 #include <stdio.h>
@@ -58,19 +54,23 @@ int fossil_command_rename(int help, int force, int interactive,
 #endif
 
     if (help) {
-        fossil_io_printf("{blue,bold}Usage:{reset} fossil rename [options] SOURCE DESTINATION\n");
-        fossil_io_printf("Rename a file or directory.\n");
-        fossil_io_printf("  {cyan}-h, --help{reset}          Show this help\n");
-        fossil_io_printf("  {cyan}-f, --force{reset}         Replace an existing destination\n");
-        fossil_io_printf("  {cyan}-i, --interactive{reset}   Prompt before replacing a destination\n");
-        fossil_io_printf("  {cyan}-b, --backup{reset}        Preserve the existing destination\n");
-        fossil_io_printf("  {cyan}-n, --dry-run{reset}       Preview the operation without changing files\n");
+        if (!is_test) {
+            fossil_io_printf("{blue,bold}Usage:{reset} fossil rename [options] SOURCE DESTINATION\n");
+            fossil_io_printf("Rename a file or directory.\n");
+            fossil_io_printf("  {cyan}-h, --help{reset}          Show this help\n");
+            fossil_io_printf("  {cyan}-f, --force{reset}         Replace an existing destination\n");
+            fossil_io_printf("  {cyan}-i, --interactive{reset}   Prompt before replacing a destination\n");
+            fossil_io_printf("  {cyan}-b, --backup{reset}        Preserve the existing destination\n");
+            fossil_io_printf("  {cyan}-n, --dry-run{reset}       Preview the operation without changing files\n");
+        }
         return 0;
     }
 
     if (arg_count < 2 || arg_values == NULL) {
-        fossil_io_printf("{red}rename: missing SOURCE and DESTINATION{reset}\n");
-        fossil_io_printf("Try '{cyan}fossil rename --help{reset}' for usage.\n");
+        if (!is_test) {
+            fossil_io_printf("{red}rename: missing SOURCE and DESTINATION{reset}\n");
+            fossil_io_printf("Try '{cyan}fossil rename --help{reset}' for usage.\n");
+        }
         return 1;
     }
 
