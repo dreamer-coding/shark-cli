@@ -59,7 +59,7 @@ int fossil_command_create(int is_test, int help, int parents,
     int has_permissions = fossil_parse_mode(mode, &permissions) == 0;
 
     if (help) {
-        fossil_print_create_help();
+        fossil_print_create_help(is_test);
         return 0;
     }
 
