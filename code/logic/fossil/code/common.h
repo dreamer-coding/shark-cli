@@ -27,6 +27,7 @@
 
 #include <fossil/sys/framework.h>
 #include <fossil/io/framework.h>
+#include <fossil/fi/framework.h>
 #include <fossil/math/framework.h>
 
 #ifdef _WIN32
@@ -46,7 +47,7 @@
 #include <unistd.h>
 #endif
 
-#define FOSSIL_APP_NAME "Sample App"
+#define FOSSIL_APP_NAME "Shark CLI"
 #define FOSSIL_APP_VERSION "0.1.0"
 
 #endif /* FOSSIL_APP_CODE_H */
