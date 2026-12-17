@@ -13,18 +13,6 @@
  */
 #include "fossil/code/deque.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-#ifndef FOSSIL_FILESYS_PATHSEP
-#ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
-#endif
-
 typedef struct {
     char *path;
     size_t size;

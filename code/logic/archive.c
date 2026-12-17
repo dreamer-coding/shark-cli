@@ -13,23 +13,11 @@
  */
 #include "fossil/code/archive.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
 #ifndef _WIN32
 #include <sys/stat.h>
 #include <unistd.h>
 #else
 #include <windows.h>
-#endif
-
-#ifndef FOSSIL_FILESYS_PATHSEP
-#ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
 #endif
 
 static void archive_print_help(int is_test) {

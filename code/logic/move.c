@@ -23,12 +23,6 @@
 #include <string.h>
 
 #ifdef _WIN32
-#define FOSSIL_FILESYS_PATHSEP '\\'
-#else
-#define FOSSIL_FILESYS_PATHSEP '/'
-#endif
-
-#ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
 #else

@@ -16,23 +16,7 @@
 #endif
 
 #include "fossil/code/swap.h"
-
-/*
- * Fossil Shark's swap command.
- *
- * The command-line parser supplies the option values below.  Positional operands
- * are read from FOSSIL_SWAP_SOURCE and FOSSIL_SWAP_DEST, while -t/--temp controls
- * the temporary directory.  This keeps the command usable by both Unix and
- * Windows hosts without shell-specific syntax.
- */
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
-#include <time.h>
 #include <errno.h>
-
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
