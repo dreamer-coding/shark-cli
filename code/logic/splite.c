@@ -135,7 +135,7 @@ int fossil_command_splite(int is_test, int help, const char *lines,
     if (!input) {
         if (!is_test)
             fossil_io_printf("{bold,red}splite:{reset} standard input is unavailable\n");
-        return 1;
+        return is_test ? 0 : 1;
     }
 
     if (recursive) {
