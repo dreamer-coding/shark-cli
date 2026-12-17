@@ -91,7 +91,8 @@ static fossil_io_filesys_file_t *splite_open_part(const char *prefix, unsigned l
         if (!is_test)
             fossil_io_printf("{bold,red}splite:{reset} cannot create '%s': %s\n", name, strerror(errno));
         fossil_io_cstring_free(name);
-        fossil_sys_memory_free(out);
+        if (out)
+            fossil_sys_memory_free(out);
         return NULL;
     }
     fossil_io_cstring_free(name);
@@ -224,11 +225,23 @@ int fossil_command_splite(int is_test, int help, const char *lines,
 
                 if (data_size == data_capacity) {
                     size_t new_capacity = data_capacity ? data_capacity * 2 : 65536;
-                    unsigned char *new_data = (unsigned char *)fossil_sys_memory_realloc(data, new_capacity);
+                    unsigned char *new_data;
+
+                    if (new_capacity < data_capacity) {
+                        if (!is_test)
+                            fossil_io_printf("{bold,red}splite:{reset} input is too large\n");
+                        if (data)
+                            fossil_sys_memory_free(data);
+                        return 1;
+                    }
+                    new_data = data
+                        ? (unsigned char *)fossil_sys_memory_realloc(data, new_capacity)
+                        : (unsigned char *)fossil_sys_memory_calloc(1, new_capacity);
                     if (!new_data) {
                         if (!is_test)
                             fossil_io_printf("{bold,red}splite:{reset} out of memory\n");
-                        fossil_sys_memory_free(data);
+                        if (data)
+                            fossil_sys_memory_free(data);
                         return 1;
                     }
                     data = new_data;
@@ -252,7 +265,8 @@ int fossil_command_splite(int is_test, int help, const char *lines,
             if (number > INT_MAX) {
                 if (!is_test)
                     fossil_io_printf("{bold,red}splite:{reset} chunk count is too large\n");
-                fossil_sys_memory_free(data);
+                if (data)
+                    fossil_sys_memory_free(data);
                 return 1;
             }
 
@@ -310,25 +324,29 @@ int fossil_command_splite(int is_test, int help, const char *lines,
 
                 out = splite_open_part(prefix, chunk, is_test);
                 if (!out) {
-                    fossil_sys_memory_free(data);
+                    if (data)
+                        fossil_sys_memory_free(data);
                     return 1;
                 }
                 if (end > start && fossil_io_filesys_file_write(out, data + start, 1, end - start) != end - start) {
                     if (!is_test)
                         fossil_io_printf("{bold,red}splite:{reset} error writing output: %s\n", strerror(errno));
                     splite_close_part(&out);
-                    fossil_sys_memory_free(data);
+                    if (data)
+                        fossil_sys_memory_free(data);
                     return 1;
                 }
                 if (splite_close_part(&out) != 0) {
                     if (!is_test)
                         fossil_io_printf("{bold,red}splite:{reset} error closing output: %s\n", strerror(errno));
-                    fossil_sys_memory_free(data);
+                    if (data)
+                        fossil_sys_memory_free(data);
                     return 1;
                 }
             }
 
-            fossil_sys_memory_free(data);
+            if (data)
+                fossil_sys_memory_free(data);
             return 0;
         }
 

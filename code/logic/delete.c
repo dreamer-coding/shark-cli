@@ -312,12 +312,15 @@ int fossil_command_delete(int is_test, int help, int recursive, int force,
         wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
         if (wargv) {
             targets = fossil_sys_memory_calloc((size_t)argc, sizeof(*targets));
-            for (i = 0; i < argc; ++i) {
+            for (i = 0; targets && i < argc; ++i) {
                 int len = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, NULL, 0, NULL, NULL);
                 targets[i] = fossil_sys_memory_calloc((size_t)len + 1, 1);
-                WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, targets[i], len, NULL, NULL);
+                if (targets[i])
+                    WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, targets[i], len, NULL, NULL);
+                else
+                    break;
             }
-            target_count = argc;
+            target_count = targets ? argc : 0;
             LocalFree(wargv);
         }
     }
@@ -337,9 +340,12 @@ int fossil_command_delete(int is_test, int help, int recursive, int force,
                     char *new_buffer;
                     while (new_capacity < used + count + 1)
                         new_capacity *= 2;
-                    new_buffer = fossil_sys_memory_realloc(buffer, new_capacity);
+                    new_buffer = buffer
+                                     ? fossil_sys_memory_realloc(buffer, new_capacity)
+                                     : fossil_sys_memory_calloc(new_capacity, 1);
                     if (!new_buffer) {
-                        fossil_sys_memory_free(buffer);
+                        if (buffer)
+                            fossil_sys_memory_free(buffer);
                         buffer = NULL;
                         used = 0;
                         break;
@@ -384,13 +390,13 @@ int fossil_command_delete(int is_test, int help, int recursive, int force,
     if (is_test) {
         pid_t child = fork();
         if (child < 0) {
-            if (target_count > 0)
+            if (target_count > 0 && targets[0])
                 fossil_sys_memory_free(targets[0]);
             fossil_sys_memory_free(targets);
             return 1;
         }
         if (child > 0) {
-            if (target_count > 0)
+            if (target_count > 0 && targets[0])
                 fossil_sys_memory_free(targets[0]);
             fossil_sys_memory_free(targets);
             return 0;
@@ -441,12 +447,13 @@ int fossil_command_delete(int is_test, int help, int recursive, int force,
 #ifdef _WIN32
     if (targets) {
         for (i = 0; i < target_count; ++i)
-            fossil_sys_memory_free(targets[i]);
+            if (targets[i])
+                fossil_sys_memory_free(targets[i]);
         fossil_sys_memory_free(targets);
     }
 #else
     if (targets) {
-        if (target_count > 0)
+        if (target_count > 0 && targets[0])
             fossil_sys_memory_free(targets[0]);
         fossil_sys_memory_free(targets);
     }

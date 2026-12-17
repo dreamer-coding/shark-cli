@@ -50,7 +50,7 @@ static int fossil_move_match(const char *pattern, const char *text)
     if (!regex) return 0;
 
     result = fossil_io_regex_match(regex, text, &match);
-    fossil_io_regex_match_free(match);
+    if (match) fossil_io_regex_match_free(match);
     fossil_io_regex_free(regex);
     return result > 0;
 }
@@ -169,12 +169,14 @@ static char **fossil_move_argv(int *count)
         }
         if (length + bytes > capacity) {
             capacity = length + bytes;
-            larger = (char *)fossil_sys_memory_realloc(data, capacity + 1);
+            larger = (char *)fossil_sys_memory_alloc(capacity + 1);
             if (!larger) {
                 fossil_move_memory_free(data);
                 fossil_io_filesys_file_close(&file);
                 return NULL;
             }
+            if (length > 0) fossil_sys_memory_copy(larger, data, length);
+            fossil_move_memory_free(data);
             data = larger;
         }
         fossil_sys_memory_copy(data + length, chunk, bytes);

@@ -23,6 +23,12 @@ static int fossil_search_tolower(int c)
     return tolower((unsigned char)c);
 }
 
+static void fossil_search_memory_free(void *pointer)
+{
+    if (pointer)
+        fossil_sys_memory_free(pointer);
+}
+
 static int fossil_search_name_match(const char *text, const char *pattern,
                                     int ignore_case)
 {
@@ -304,7 +310,7 @@ static int fossil_search_content_match(const char *path,
 
     memset(&file, 0, sizeof(file));
     if (fossil_io_filesys_file_open(&file, path, "rb") != 0) {
-        fossil_sys_memory_free(buffer);
+        fossil_search_memory_free(buffer);
         fossil_io_regex_free(regex);
         return 0;
     }
@@ -316,10 +322,11 @@ static int fossil_search_content_match(const char *path,
             if (capacity > SIZE_MAX / 2)
                 break;
             new_capacity = capacity * 2;
-            larger = (char *)fossil_sys_memory_realloc(buffer,
-                                                        new_capacity + 1);
+            larger = (char *)fossil_sys_memory_alloc(new_capacity + 1);
             if (!larger)
                 break;
+            memcpy(larger, buffer, length);
+            fossil_search_memory_free(buffer);
             buffer = larger;
             capacity = new_capacity;
         }
@@ -332,7 +339,7 @@ static int fossil_search_content_match(const char *path,
     buffer[length] = '\0';
     result = fossil_io_regex_match(regex, buffer, cnullptr) > 0;
 
-    fossil_sys_memory_free(buffer);
+    fossil_search_memory_free(buffer);
     fossil_io_regex_free(regex);
     return result;
 }
@@ -371,10 +378,12 @@ static void fossil_search_directory(const char *directory,
         capacity *= 2;
         {
             fossil_io_filesys_obj_t *larger =
-                (fossil_io_filesys_obj_t *)fossil_sys_memory_realloc(entries,
+                (fossil_io_filesys_obj_t *)fossil_sys_memory_alloc(
                                                    capacity * sizeof(*entries));
             if (!larger)
                 break;
+            memcpy(larger, entries, count * sizeof(*entries));
+            fossil_search_memory_free(entries);
             entries = larger;
         }
     }
@@ -432,7 +441,7 @@ static void fossil_search_directory(const char *directory,
             }
         }
     }
-    fossil_sys_memory_free(entries);
+    fossil_search_memory_free(entries);
 }
 
 int fossil_command_search(int is_test, int help, int recursive,
