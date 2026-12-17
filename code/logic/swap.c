@@ -41,9 +41,30 @@
 
 #define FOSSIL_SWAP_BACKUP_SUFFIX ".fossil-swap-backup"
 
+/* Path-based filesystem helpers cannot pin an inode across the operation, but
+ * refusing symlink/reparse-point endpoints avoids following substituted leaves. */
+static int fossil_swap_path_safe(const char *path)
+{
+    if (!path || !*path)
+        return 0;
+#ifdef _WIN32
+    DWORD attributes = GetFileAttributesA(path);
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+    }
+    return (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
+#else
+    struct stat st;
+    if (lstat(path, &st) != 0)
+        return errno == ENOENT;
+    return !S_ISLNK(st.st_mode);
+#endif
+}
+
 static int fossil_swap_exists(const char *path)
 {
-    return fossil_io_filesys_exists(path) > 0;
+    return fossil_swap_path_safe(path) && fossil_io_filesys_exists(path) > 0;
 }
 
 static char *fossil_swap_join(const char *left, const char *right)
@@ -62,6 +83,8 @@ static int fossil_swap_mkdir_p(const char *path)
 
 static int fossil_swap_remove_tree(const char *path)
 {
+    if (!fossil_swap_path_safe(path))
+        return 0;
     if (!fossil_swap_exists(path))
         return 1;
     return fossil_io_filesys_remove(path, 1) == 0;
@@ -69,11 +92,15 @@ static int fossil_swap_remove_tree(const char *path)
 
 static int fossil_swap_copy_tree(const char *from, const char *to)
 {
+    if (!fossil_swap_path_safe(from) || !fossil_swap_path_safe(to))
+        return 0;
     return fossil_io_filesys_copy(from, to, 1) == 0;
 }
 
 static int fossil_swap_move(const char *from, const char *to)
 {
+    if (!fossil_swap_path_safe(from) || !fossil_swap_path_safe(to))
+        return 0;
     return fossil_io_filesys_move(from, to) == 0;
 }
 
@@ -211,6 +238,11 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
     }
 
     const char *base = temp && *temp ? temp : ".";
+    if (!fossil_swap_path_safe(a) || !fossil_swap_path_safe(b) ||
+        !fossil_swap_path_safe(base)) {
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: refusing symlink or reparse-point path\n");
+        return fossil_io_code("fs.path");
+    }
     if (fossil_swap_mkdir_p(base) == 0) {
         fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary directory '%s'\n", base);
         return fossil_io_code("fs.path");
@@ -218,11 +250,13 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
 
 #ifdef __linux__
     if (atomic) {
-        if (fossil_io_filesys_swap(a, b) == 0)
+        if (fossil_swap_path_safe(a) && fossil_swap_path_safe(b) &&
+            fossil_io_filesys_swap(a, b) == 0)
             return fossil_io_code("system.ok");
     }
 #else
-    if (atomic && fossil_io_filesys_swap(a, b) == 0)
+    if (atomic && fossil_swap_path_safe(a) && fossil_swap_path_safe(b) &&
+        fossil_io_filesys_swap(a, b) == 0)
         return fossil_io_code("system.ok");
 #endif
 
@@ -233,6 +267,11 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
         fossil_io_cstring_free(work);
         fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary workspace\n");
         return fossil_io_code("fs.filesystem");
+    }
+    if (!fossil_swap_path_safe(work)) {
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: refusing unsafe temporary workspace\n");
+        fossil_io_cstring_free(work);
+        return fossil_io_code("fs.path");
     }
 
     char *tmp_a = fossil_swap_join(work, "operand-a");
@@ -247,7 +286,7 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
 
     if (no_cross_device) {
         struct stat sa, sb, st;
-        if (stat(a, &sa) == 0 && stat(b, &sb) == 0 && stat(base, &st) == 0 &&
+        if (lstat(a, &sa) == 0 && lstat(b, &sb) == 0 && lstat(base, &st) == 0 &&
             (sa.st_dev != sb.st_dev || sa.st_dev != st.st_dev || sb.st_dev != st.st_dev)) {
             fossil_io_fprintf(FOSSIL_STDERR, "swap: operands and temporary storage must be on the same device\n");
             fossil_swap_remove_tree(work);
