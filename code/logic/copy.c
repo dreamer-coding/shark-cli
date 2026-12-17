@@ -272,39 +272,46 @@ int fossil_command_copy(int is_test, int help, int recursive, int update,
     /* copy has no separate argument parameters in the command API; obtain the
        original command operands from the process command line. */
     const char *argv_items[256];
+    char argv_storage[32768];
     int argc_items = 0;
 
 #ifdef _WIN32
     wchar_t *wide = GetCommandLineW();
-    wchar_t **wide_argv = CommandLineToArgvW(wide, &argc_items);
-    char storage[256][32768];
+    int wide_argc = 0;
+    wchar_t **wide_argv = CommandLineToArgvW(wide, &wide_argc);
     if (wide_argv)
     {
-        int n = argc_items < 256 ? argc_items : 255;
+        int n = wide_argc < 256 ? wide_argc : 255;
+        size_t used = 0;
         for (int i = 0; i < n; ++i)
         {
-            WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1,
-                                storage[i], sizeof(storage[i]), NULL, NULL);
-            argv_items[i] = storage[i];
+            int needed = WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1,
+                                             NULL, 0, NULL, NULL);
+            if (needed <= 0 || (size_t)needed > sizeof(argv_storage) - used)
+                break;
+            if (WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1,
+                                    argv_storage + used, needed, NULL, NULL) <= 0)
+                break;
+            argv_items[argc_items++] = argv_storage + used;
+            used += (size_t)needed;
         }
-        argc_items = n;
         LocalFree(wide_argv);
     }
 #else
     fossil_io_filesys_file_t cmdline;
     if (fossil_io_filesys_file_open(&cmdline, "/proc/self/cmdline", "rb") == 0)
     {
-        char buffer[32768];
-        size_t size = fossil_io_filesys_file_read(&cmdline, buffer, 1, sizeof(buffer) - 1);
+        size_t size = fossil_io_filesys_file_read(&cmdline, argv_storage, 1,
+                                                  sizeof(argv_storage) - 1);
         fossil_io_filesys_file_close(&cmdline);
-        buffer[size] = '\0';
+        argv_storage[size] = '\0';
         for (size_t i = 0; i < size && argc_items < 255;)
         {
-            argv_items[argc_items++] = buffer + i;
-            while (i < size && buffer[i] != '\0')
+            argv_items[argc_items++] = argv_storage + i;
+            while (i < size && argv_storage[i] != '\0')
                 ++i;
             if (i < size)
-                buffer[i++] = '\0';
+                argv_storage[i++] = '\0';
         }
     }
 #endif

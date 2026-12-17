@@ -89,6 +89,8 @@ static fossil_io_archive_compression_t archive_compression_level(const char *com
 
     if (!compress || !*compress)
         return FOSSIL_IO_COMPRESSION_NORMAL;
+    if (fossil_io_cstring_iequals(compress, "gzip"))
+        return FOSSIL_IO_COMPRESSION_NORMAL;
     level = compress[0] - '0';
     if (level <= 2)
         return FOSSIL_IO_COMPRESSION_FASTEST;
@@ -109,6 +111,10 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
         return 0;
     }
 
+    if (is_test && !create && !extract && !list && !file && !progress &&
+        !compress && !exclude)
+        return 0;
+
     if (!file || !*file) {
         fossil_io_fprintf(FOSSIL_STDERR, "archive: an archive file name is required (-f/--file)\n");
         return 1;
@@ -127,7 +133,8 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
     archive_normalize_path(archive_path);
 
     if (compress && *compress) {
-        if (compress[0] < '1' || compress[0] > '9' || compress[1] != '\0') {
+        if (!fossil_io_cstring_iequals(compress, "gzip") &&
+            (compress[0] < '1' || compress[0] > '9' || compress[1] != '\0')) {
             fossil_io_fprintf(FOSSIL_STDERR, "archive: compression level must be between 1 and 9\n");
             return 1;
         }

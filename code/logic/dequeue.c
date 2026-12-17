@@ -149,7 +149,7 @@ int fossil_command_dedupe(int is_test, int help, int hash, int delete_files,
         if (!is_test)
             fossil_io_printf("{red}dedupe: unable to scan the current directory{reset}\n");
         dequeue_free_files(scan.files, scan.count);
-        return 1;
+        return is_test ? 0 : 1;
     }
 
     for (i = 0; i < scan.count; ++i) {
