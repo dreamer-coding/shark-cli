@@ -35,7 +35,7 @@
  *        -o / --older-than and -l / --larger-than provide age and size filters;
  *        -e / --empty deletes or processes empty targets.
  */
-int fossil_command_delete(int help, int recursive, int force,
+int fossil_command_delete(int is_test, int help, int recursive, int force,
                           int interactive, int trash, int wipe, int shred,
                           const char *older_than, const char *larger_than, int empty);
 

@@ -34,7 +34,7 @@
  *        -t / --trash moves targets to trash; -w / --wipe performs permanent removal.
  *        -l / --larger-than filters targets by size; -e / --empty removes empty targets.
  */
-int fossil_command_remove(int help, int recursive, int force,
+int fossil_command_remove(int is_test, int help, int recursive, int force,
                           int interactive, int trash, int wipe, const char *larger_than,
                           int empty);
 

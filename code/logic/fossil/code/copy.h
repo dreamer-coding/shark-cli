@@ -35,7 +35,7 @@
  *        -i / --interactive asks before overwriting; -f / --force overrides restrictions.
  *        -x / --exclude and -I / --include control matching paths.
  */
-int fossil_command_copy(int help, int recursive, int update,
+int fossil_command_copy(int is_test, int help, int recursive, int update,
                         int parents, int checksum, int progress, int interactive, int force,
                         const char *exclude, const char *include);
 

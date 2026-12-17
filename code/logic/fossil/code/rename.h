@@ -32,7 +32,7 @@
  *        -h / --help shows usage; -f / --force and -i / --interactive control replacement.
  *        -b / --backup preserves the existing target; -n / --dry-run previews changes only.
  */
-int fossil_command_rename(int help, int force, int interactive,
+int fossil_command_rename(int is_test, int help, int force, int interactive,
                           int backup, int dry_run);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

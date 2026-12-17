@@ -33,7 +33,7 @@
  *        -b / --backup enables backup behavior; -a / --atomic requires atomic exchange.
  *        -t / --temp specifies temporary storage; -n / --no-cross-device prevents device crossing.
  */
-int fossil_command_swap(int help, int force, int interactive,
+int fossil_command_swap(int is_test, int help, int force, int interactive,
                         int backup, int atomic, const char *temp, int no_cross_device);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

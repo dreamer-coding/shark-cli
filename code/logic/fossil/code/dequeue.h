@@ -34,7 +34,7 @@
  *        -m / --min-size defines the smallest file considered.
  *        --delete is represented by the delete_files argument.
  */
-int fossil_command_dedupe(int help, int hash, int delete_files,
+int fossil_command_dedupe(int is_test, int help, int hash, int delete_files,
                           int link, int interactive, const char *min_size);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

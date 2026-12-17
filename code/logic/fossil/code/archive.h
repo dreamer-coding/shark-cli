@@ -34,7 +34,7 @@
  *        -p / --progress reports progress; -C / --compress selects compression settings.
  *        -X / --exclude omits matching paths.
  */
-int fossil_command_archive(int help, int create, int extract,
+int fossil_command_archive(int is_test, int help, int create, int extract,
                            int list, const char *file, int progress, const char *compress,
                            const char *exclude);
 

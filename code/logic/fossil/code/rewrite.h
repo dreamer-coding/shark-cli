@@ -33,7 +33,7 @@
  *        -b / --backup preserves the original; -f / --force allows protected rewrites.
  *        -e / --encoding specifies text encoding; -p / --permissions sets file permissions.
  */
-int fossil_command_rewrite(int help, int append, int backup,
+int fossil_command_rewrite(int is_test, int help, int append, int backup,
                            int force, const char *encoding, int permissions);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

@@ -33,7 +33,7 @@
  *        -b / --bytes specifies byte-based splitting; -p / --prefix sets output names.
  *        -r / --recursive applies splitting to directory contents.
  */
-int fossil_command_splite(int help, const char *lines,
+int fossil_command_splite(int is_test, int help, const char *lines,
                           int number, const char *bytes, const char *prefix, int recursive);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

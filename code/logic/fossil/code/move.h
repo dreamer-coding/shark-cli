@@ -33,7 +33,7 @@
  *        -b / --backup creates a backup; -a / --atomic enables atomic operation.
  *        -P / --progress reports progress; -x / --exclude excludes matching paths.
  */
-int fossil_command_move(int help, int force, int interactive,
+int fossil_command_move(int is_test, int help, int force, int interactive,
                         int backup, int atomic, int progress, const char *exclude);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

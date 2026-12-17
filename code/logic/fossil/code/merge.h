@@ -33,7 +33,7 @@
  *        -b / --backup preserves existing data; -s / --strategy selects merge behavior.
  *        -P / --progress reports progress; -x / --exclude filters excluded paths.
  */
-int fossil_command_merge(int help, int force, int interactive,
+int fossil_command_merge(int is_test, int help, int force, int interactive,
                          int backup, const char *strategy, int progress, const char *exclude);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

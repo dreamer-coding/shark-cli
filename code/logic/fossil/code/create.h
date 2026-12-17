@@ -32,7 +32,7 @@
  *        -h / --help shows usage; -p / --parents creates missing parent directories.
  *        -T / --type selects the object type; -m / --mode specifies its permissions or mode.
  */
-int fossil_command_create(int help, int parents,
+int fossil_command_create(int is_test, int help, int parents,
                           const char *type, const char *mode);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

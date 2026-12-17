@@ -33,7 +33,7 @@
  *        -f / --file selects a specific file; -i / --interactive asks before reverting.
  *        -L / --list lists available operations that can be undone.
  */
-int fossil_command_undo(int help, int last, const char *file,
+int fossil_command_undo(int is_test, int help, int last, const char *file,
                         int interactive, int list);
 
 #endif /* FOSSIL_APP_COMMANDS_H */
