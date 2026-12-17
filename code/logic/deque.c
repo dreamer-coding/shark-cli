@@ -11,7 +11,7 @@
  * Copyright (C) 2024 Fossil Logic. All rights reserved.
  * -----------------------------------------------------------------------------
  */
-#include "fossil/code/dequeue.h"
+#include "fossil/code/deque.h"
 
 #include <stdio.h>
 #include <stdlib.h>

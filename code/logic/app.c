@@ -77,7 +77,7 @@ void show_commands(char *app_name)
     fossil_io_printf("{cyan}  rewrite     Rewrite file content{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -a, -b, -f, -e, -p{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --testing, --append, --backup, --force, --encoding, --permissions{reset}\n");
-    fossil_io_printf("{cyan}  splite      Split files or directories{reset}\n");
+    fossil_io_printf("{cyan}  split      Split files or directories{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -l, -n, -b, -p, -r{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --testing, --lines, --number, --bytes, --prefix, --recursive{reset}\n");
     exit(FOSSIL_IO_SUCCESS);
@@ -194,7 +194,7 @@ bool app_entry(int argc, char **argv)
     const char *valid_commands[] = {
         "help", "show", "copy", "move", "swap", "delete", "create", "merge",
         "search", "archive", "dedupe", "undo", "rename",
-        "remove", "rewrite", "splite",
+        "remove", "rewrite", "split",
         "--help", "--version", "--name", "--verbose", "--color", "--clear"};
     const int num_commands = sizeof(valid_commands) / sizeof(valid_commands[0]);
 
@@ -245,7 +245,7 @@ bool app_entry(int argc, char **argv)
                  arg_is(argv[i], NULL, "dedupe") || arg_is(argv[i], NULL, "undo") ||
                  arg_is(argv[i], NULL, "rename") ||
                  arg_is(argv[i], NULL, "remove") || arg_is(argv[i], NULL, "rewrite") ||
-                 arg_is(argv[i], NULL, "splite"))
+                 arg_is(argv[i], NULL, "split"))
         {
             const char *command = argv[i];
 
@@ -648,7 +648,7 @@ bool app_entry(int argc, char **argv)
                     return false;
                 fossil_command_rewrite(testing, help, append, backup, force, encoding, permissions);
             }
-            else if (arg_is(command, NULL, "splite"))
+            else if (arg_is(command, NULL, "split"))
             {
                 const char *lines = NULL, *bytes = NULL, *prefix = NULL;
                 int testing = 0, number = 0, recursive = 0, help = 0;
