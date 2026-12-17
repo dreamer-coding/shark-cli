@@ -145,46 +145,53 @@ static int fossil_move_remove(const char *path)
 static int fossil_move_copy_file(const char *src, const char *dst)
 {
 #ifndef _WIN32
-    /* Fail closed where O_NOFOLLOW is unavailable instead of using the
-     * path-based copy helper, which may follow a substituted source link. */
-#ifndef O_NOFOLLOW
-    (void)src;
-    (void)dst;
-    return -1;
-#else
-    int input = -1, output = -1, result = -1;
+    int input = -1;
+    int output = -1;
+    int result = -1;
+    int copy_failed = 0;
     char buffer[16384];
-    struct stat before, opened;
+    struct stat before;
+    struct stat opened;
 
     if (lstat(src, &before) != 0 || !S_ISREG(before.st_mode)) return -1;
-    input = open(src, O_RDONLY | O_NOFOLLOW);
-    if (input < 0 || fstat(input, &opened) != 0 ||
-        !S_ISREG(opened.st_mode) || before.st_dev != opened.st_dev ||
-        before.st_ino != opened.st_ino)
-        goto done;
 
-    output = open(dst, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0666);
-    if (output < 0) goto done;
-    for (;;) {
-        ssize_t bytes = read(input, buffer, sizeof(buffer));
-        size_t written = 0;
-        if (bytes == 0) { result = 0; break; }
-        if (bytes < 0) {
-            if (errno == EINTR) continue;
-            break;
-        }
-        while (written < (size_t)bytes) {
-            ssize_t n = write(output, buffer + written, (size_t)bytes - written);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) goto done;
-            written += (size_t)n;
+    input = open(src, O_RDONLY | O_NOFOLLOW);
+    if (input >= 0 && fstat(input, &opened) == 0 &&
+        S_ISREG(opened.st_mode) && before.st_dev == opened.st_dev &&
+        before.st_ino == opened.st_ino) {
+        output = open(dst, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0666);
+        if (output >= 0) {
+            for (;;) {
+                ssize_t bytes = read(input, buffer, sizeof(buffer));
+                size_t written = 0;
+
+                if (bytes == 0) {
+                    result = 0;
+                    break;
+                }
+                if (bytes < 0) {
+                    if (errno == EINTR) continue;
+                    break;
+                }
+
+                while (written < (size_t)bytes) {
+                    ssize_t n = write(output, buffer + written,
+                                      (size_t)bytes - written);
+                    if (n < 0 && errno == EINTR) continue;
+                    if (n <= 0) {
+                        copy_failed = 1;
+                        break;
+                    }
+                    written += (size_t)n;
+                }
+                if (copy_failed) break;
+            }
         }
     }
-done:
+
     if (input >= 0 && close(input) != 0) result = -1;
     if (output >= 0 && close(output) != 0) result = -1;
     return result;
-#endif
 #else
     return fossil_io_filesys_copy(src, dst, false);
 #endif

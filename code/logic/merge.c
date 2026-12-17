@@ -279,42 +279,47 @@ static int fossil_merge_copy_nofollow(const char *src, const char *dst)
 
     src_parent = fossil_merge_open_parent(src, &src_storage, &src_leaf);
     dst_parent = fossil_merge_open_parent(dst, &dst_storage, &dst_leaf);
-    if (src_parent < 0 || dst_parent < 0)
-        goto done;
-    src_fd = openat(src_parent, src_leaf, O_RDONLY | O_NOFOLLOW);
-    if (src_fd < 0 || fstat(src_fd, &src_stat) != 0 ||
-        !S_ISREG(src_stat.st_mode))
-        goto done;
-    dst_fd = openat(dst_parent, dst_leaf,
-                    O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW,
-                    src_stat.st_mode & 0777);
-    if (dst_fd < 0 || fstat(dst_fd, &dst_stat) != 0 ||
-        !S_ISREG(dst_stat.st_mode) ||
-        (src_stat.st_dev == dst_stat.st_dev && src_stat.st_ino == dst_stat.st_ino))
-        goto done;
+    if (src_parent >= 0 && dst_parent >= 0) {
+        src_fd = openat(src_parent, src_leaf, O_RDONLY | O_NOFOLLOW);
+        if (src_fd >= 0 && fstat(src_fd, &src_stat) == 0 &&
+            S_ISREG(src_stat.st_mode)) {
+            dst_fd = openat(dst_parent, dst_leaf,
+                            O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW,
+                            src_stat.st_mode & 0777);
+            if (dst_fd >= 0 && fstat(dst_fd, &dst_stat) == 0 &&
+                S_ISREG(dst_stat.st_mode) &&
+                (src_stat.st_dev != dst_stat.st_dev ||
+                 src_stat.st_ino != dst_stat.st_ino)) {
+                int copying = 1;
 
-    for (;;) {
-        ssize_t got = read(src_fd, buffer, sizeof(buffer));
-        size_t offset = 0;
-        if (got < 0) {
-            if (errno == EINTR)
-                continue;
-            goto done;
-        }
-        if (got == 0)
-            break;
-        while (offset < (size_t)got) {
-            ssize_t put = write(dst_fd, buffer + offset, (size_t)got - offset);
-            if (put < 0 && errno == EINTR)
-                continue;
-            if (put <= 0)
-                goto done;
-            offset += (size_t)put;
+                while (copying) {
+                    ssize_t got = read(src_fd, buffer, sizeof(buffer));
+                    if (got < 0) {
+                        if (errno != EINTR)
+                            copying = 0;
+                    } else if (got == 0) {
+                        rc = 0;
+                        copying = 0;
+                    } else {
+                        size_t offset = 0;
+                        while (copying && offset < (size_t)got) {
+                            ssize_t put = write(dst_fd, buffer + offset,
+                                                (size_t)got - offset);
+                            if (put < 0) {
+                                if (errno != EINTR)
+                                    copying = 0;
+                            } else if (put == 0) {
+                                copying = 0;
+                            } else {
+                                offset += (size_t)put;
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
-    rc = 0;
 
-done:
     if (src_fd >= 0)
         close(src_fd);
     if (dst_fd >= 0)
