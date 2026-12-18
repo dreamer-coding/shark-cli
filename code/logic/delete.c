@@ -53,7 +53,7 @@
 #endif
 #endif
 
-static void delete_usage(void)
+static void delete_subhelp_output(void)
 {
     fossil_io_puts("{blue,bold}Usage:{reset} fossil delete [options] <path> [...]\n"
                    "  {cyan}-h, --help{reset}                 Show this help\n"
@@ -70,7 +70,7 @@ static void delete_usage(void)
                    "  journals, snapshots, or devices that remap or cache writes.");
 }
 
-static double delete_parse_number(const char *text)
+static double delete_sublogic_parse_number(const char *text)
 {
     char *end;
     double value;
@@ -92,7 +92,7 @@ static double delete_parse_number(const char *text)
     return value;
 }
 
-static double delete_parse_seconds(const char *text)
+static double delete_sublogic_parse_seconds(const char *text)
 {
     char *end;
     double value;
@@ -116,28 +116,28 @@ static double delete_parse_seconds(const char *text)
     return value;
 }
 
-static int delete_dir_is_empty(const char *path);
+static int delete_sublogic_dir_is_empty(const char *path);
 
-static int delete_passes_filters(const char *path, const char *older_than,
-                                 const char *larger_than, int empty)
+static int delete_sublogic_passes_filters(const char *path, const char *older_than,
+                                          const char *larger_than, int empty)
 {
     fossil_io_filesys_obj_t obj;
     if (fossil_io_filesys_stat(path, &obj) != 0)
         return 0;
 
     if (older_than) {
-        double seconds = delete_parse_seconds(older_than);
+        double seconds = delete_sublogic_parse_seconds(older_than);
         if (seconds >= 0.0 && difftime(time(NULL), obj.modified_at) < seconds)
             return 0;
     }
     if (larger_than) {
-        double bytes = delete_parse_number(larger_than);
+        double bytes = delete_sublogic_parse_number(larger_than);
         if (bytes >= 0.0 && (double)obj.size <= bytes)
             return 0;
     }
     if (empty) {
         if (obj.type == FOSSIL_FILESYS_TYPE_DIR) {
-            if (!delete_dir_is_empty(path))
+            if (!delete_sublogic_dir_is_empty(path))
                 return 0;
         } else if (obj.size != 0) {
             return 0;
@@ -146,7 +146,7 @@ static int delete_passes_filters(const char *path, const char *older_than,
     return 1;
 }
 
-static int delete_dir_is_empty(const char *path)
+static int delete_sublogic_dir_is_empty(const char *path)
 {
     fossil_io_filesys_obj_t entry;
     size_t count = 0;
@@ -154,7 +154,7 @@ static int delete_dir_is_empty(const char *path)
 }
 
 #ifndef _WIN32
-static int delete_path_matches(const char *path, const struct stat *expected)
+static int delete_sublogic_path_matches(const char *path, const struct stat *expected)
 {
     struct stat current;
     if (lstat(path, &current) != 0 || S_ISLNK(current.st_mode))

@@ -56,6 +56,29 @@ void fossil_fi_widget_show_progress(int progress);
 #include <unistd.h>
 #endif
 
+static void fossil_merge_subhelp_output(int is_test)
+{
+    static const char usage[] =
+        "{blue,bold}Usage:{reset} shark merge [options] <source>... <destination>\n"
+        "  {cyan}-h, --help{reset}              Show this help\n"
+        "  {cyan}-f, --force{reset}             Resolve conflicts automatically\n"
+        "  {cyan}-i, --interactive{reset}       Resolve conflicts interactively\n"
+        "  {cyan}-b, --backup{reset}            Preserve existing destination data\n"
+        "  {cyan}-s, --strategy NAME{reset}     Merge strategy (ours, theirs, union, skip, recursive)\n"
+        "  {cyan}-P, --progress{reset}          Report merge progress\n"
+        "  {cyan}-x, --exclude PATTERN{reset}   Filter excluded paths\n"
+        "\n"
+        "{blue,bold}Strategies:{reset}\n"
+        "  {white}ours{reset}       Keep destination on conflict (default)\n"
+        "  {white}theirs{reset}     Overwrite destination with source on conflict\n"
+        "  {white}union{reset}      Keep destination; copy source as <name>.theirs\n"
+        "  {white}skip{reset}       Leave conflicting paths untouched\n"
+        "  {white}recursive{reset}  Deep directory merge (file conflicts use ours)\n";
+
+    if (!is_test)
+        fossil_io_puts(usage);
+}
+
 typedef enum {
     FOSSIL_MERGE_OURS = 0,
     FOSSIL_MERGE_THEIRS,
@@ -760,27 +783,10 @@ static int fossil_merge_path(const char *src, const char *dst,
 /* Public entry                                                               */
 /* -------------------------------------------------------------------------- */
 
-int fossil_command_merge(int is_test, int help, int force, int interactive,
-                         int backup, const char *strategy, int progress,
-                         const char *exclude)
+static int fossil_merge_internal_impl(int is_test, int force, int interactive,
+                                      int backup, const char *strategy,
+                                      int progress, const char *exclude)
 {
-    static const char usage[] =
-        "{blue,bold}Usage:{reset} shark merge [options] <source>... <destination>\n"
-        "  {cyan}-h, --help{reset}              Show this help\n"
-        "  {cyan}-f, --force{reset}             Resolve conflicts automatically\n"
-        "  {cyan}-i, --interactive{reset}       Resolve conflicts interactively\n"
-        "  {cyan}-b, --backup{reset}            Preserve existing destination data\n"
-        "  {cyan}-s, --strategy NAME{reset}     Merge strategy (ours, theirs, union, skip, recursive)\n"
-        "  {cyan}-P, --progress{reset}          Report merge progress\n"
-        "  {cyan}-x, --exclude PATTERN{reset}   Filter excluded paths\n"
-        "\n"
-        "{blue,bold}Strategies:{reset}\n"
-        "  {white}ours{reset}       Keep destination on conflict (default)\n"
-        "  {white}theirs{reset}     Overwrite destination with source on conflict\n"
-        "  {white}union{reset}      Keep destination; copy source as <name>.theirs\n"
-        "  {white}skip{reset}       Leave conflicting paths untouched\n"
-        "  {white}recursive{reset}  Deep directory merge (file conflicts use ours)\n";
-
     fossil_merge_ctx_t ctx;
     char **argv_items = NULL;
     int argc_items = 0;
@@ -790,12 +796,6 @@ int fossil_command_merge(int is_test, int help, int force, int interactive,
     int status = 0;
     int i;
     const char *destination;
-
-    if (help) {
-        if (!is_test)
-            fossil_io_puts(usage);
-        return 0;
-    }
 
     if (strategy == NULL || *strategy == '\0')
         strategy = "ours";
@@ -903,4 +903,17 @@ int fossil_command_merge(int is_test, int help, int force, int interactive,
 
     fossil_merge_free_operands(argv_items, argc_items);
     return status;
+}
+
+int fossil_command_merge(int is_test, int help, int force, int interactive,
+                         int backup, const char *strategy, int progress,
+                         const char *exclude)
+{
+    if (help) {
+        fossil_merge_subhelp_output(is_test);
+        return 0;
+    }
+
+    return fossil_merge_internal_impl(is_test, force, interactive, backup,
+                                      strategy, progress, exclude);
 }
