@@ -104,7 +104,9 @@ static int splite_close_part(fossil_io_filesys_file_t **out)
 
     if (!out || !*out)
         return 0;
-    status = fossil_io_filesys_file_close(*out) == 0 ? 0 : 1;
+    status = fossil_io_filesys_file_flush(*out) == 0 ? 0 : 1;
+    if (fossil_io_filesys_file_close(*out) != 0)
+        status = 1;
     fossil_sys_memory_free(*out);
     *out = NULL;
     return status;

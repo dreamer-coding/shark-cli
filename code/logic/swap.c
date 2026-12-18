@@ -69,6 +69,26 @@ static int fossil_swap_mkdir_p(const char *path)
            fossil_io_filesys_dir_exists(path) > 0;
 }
 
+static int fossil_swap_directory_safe(const char *path)
+{
+#ifdef _WIN32
+    DWORD attributes = GetFileAttributesA(path);
+    return attributes != INVALID_FILE_ATTRIBUTES &&
+           (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
+           (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
+#else
+    int fd = open(path, O_RDONLY | FOSSIL_FILESYS_DIRECTORY |
+                         FOSSIL_FILESYS_CLOEXEC | FOSSIL_FILESYS_NOFOLLOW |
+                         FOSSIL_FILESYS_NONBLOCK);
+    if (fd < 0)
+        return 0;
+    struct stat st;
+    int safe = fstat(fd, &st) == 0 && S_ISDIR(st.st_mode);
+    close(fd);
+    return safe;
+#endif
+}
+
 static int fossil_swap_remove_tree(const char *path)
 {
     if (!fossil_swap_path_safe(path))
@@ -235,6 +255,10 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
         fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary directory '%s'\n", base);
         return fossil_io_code("fs.path");
     }
+    if (!fossil_swap_directory_safe(base)) {
+        fossil_io_fprintf(FOSSIL_STDERR, "swap: temporary path must be a safe directory\n");
+        return fossil_io_code("fs.path");
+    }
 
 #ifdef __linux__
     if (atomic) {
@@ -256,7 +280,7 @@ int fossil_command_swap(int is_test, int help, int force, int interactive,
         fossil_io_fprintf(FOSSIL_STDERR, "swap: cannot create temporary workspace\n");
         return fossil_io_code("fs.filesystem");
     }
-    if (!fossil_swap_path_safe(work)) {
+    if (!fossil_swap_path_safe(work) || !fossil_swap_directory_safe(work)) {
         fossil_io_fprintf(FOSSIL_STDERR, "swap: refusing unsafe temporary workspace\n");
         fossil_io_cstring_free(work);
         return fossil_io_code("fs.path");

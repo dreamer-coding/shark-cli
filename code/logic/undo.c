@@ -56,7 +56,7 @@ static const char *undo_log_path(void)
     size_t i;
 
     for (i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
-        if (fossil_io_filesys_exists(candidates[i]) == 1)
+        if (fossil_io_filesys_file_exists(candidates[i]) == 1)
             return candidates[i];
     }
     return candidates[0];
