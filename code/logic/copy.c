@@ -727,7 +727,11 @@ int fossil_command_copy(int is_test, int help, int recursive, int update,
         }
 
         if (progress)
+        {
+            fossil_fi_widget_show_progress(100);
+            fossil_io_printf("\n");
             fossil_io_printf("{green}Copied directory{reset} '%s' to '%s'\n", operands[0], destination_path);
+        }
 
         (void)destination_info;
         free(argv_storage);
@@ -766,7 +770,11 @@ int fossil_command_copy(int is_test, int help, int recursive, int update,
     }
 
     if (progress)
+    {
+        fossil_fi_widget_show_progress(100);
+        fossil_io_printf("\n");
         fprintf(stdout, "Copied '%s' to '%s'\n", operands[0], operands[1]);
+    }
 
     free(argv_storage);
     return 0;

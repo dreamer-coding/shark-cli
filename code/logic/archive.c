@@ -12,6 +12,7 @@
  * -----------------------------------------------------------------------------
  */
 #include "fossil/code/archive.h"
+#include "fossil/fi/widget.h"
 
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -140,7 +141,7 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
         fossil_io_archive_type_t type = archive_type_from_path(archive_path);
 
         if (progress)
-            fossil_io_puts("Listing archive...");
+            fossil_fi_widget_show_progress(0);
         archive = fossil_io_archive_open(archive_path, type, FOSSIL_IO_ARCHIVE_READ,
                                          FOSSIL_IO_COMPRESSION_NONE);
         if (!archive) {
@@ -149,6 +150,8 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
         }
         fossil_io_archive_print(archive);
         fossil_io_archive_close(archive);
+        if (progress)
+            fossil_fi_widget_show_progress(100);
         return 0;
     }
 
@@ -165,7 +168,7 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
         fossil_io_archive_type_t type = archive_type_from_path(archive_path);
 
         if (progress)
-            fossil_io_puts("Creating archive...");
+            fossil_fi_widget_show_progress(0);
         archive = fossil_io_archive_create(archive_path, type,
                                            archive_compression_level(compress));
         if (!archive) {
@@ -192,6 +195,8 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
         }
 
         fossil_io_archive_close(archive);
+        if (progress)
+            fossil_fi_widget_show_progress(100);
         return 0;
     }
 }

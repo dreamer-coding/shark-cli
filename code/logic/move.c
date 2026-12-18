@@ -382,7 +382,7 @@ int fossil_command_move(int is_test, int help, int force, int interactive,
             if (rc == 0) fossil_move_remove(src_path);
         }
         if (rc == 0 && progress && !is_test)
-            fossil_io_printf("{cyan}moving:{reset} %s -> %s\n", src_path, dst_path);
+            fossil_io_fprintf(FOSSIL_STDERR, "moving: %s -> %s\n", src_path, dst_path);
         fossil_move_memory_free(src_path); fossil_move_memory_free(dst_path); fossil_move_free_argv(argv);
         return rc == 0 ? 0 : 1;
     }
@@ -458,7 +458,7 @@ int fossil_command_move(int is_test, int help, int force, int interactive,
 
         if (atomic || fossil_move_is_dir(src) == 0) {
             if (fossil_io_filesys_move(src, dst) == 0) {
-                if (progress && !is_test) fossil_io_printf("{cyan}moving:{reset} %s -> %s\n", src, dst);
+                if (progress && !is_test) fossil_io_fprintf(FOSSIL_STDERR, "moving: %s -> %s\n", src, dst);
             } else if (!atomic && fossil_move_is_dir(src)) {
                 if (fossil_move_copy_dir(src, dst, exclude, progress && !is_test) != 0) {
                     if (!is_test) fossil_io_printf("{red}move: failed to copy directory{reset}\n");
@@ -471,7 +471,7 @@ int fossil_command_move(int is_test, int help, int force, int interactive,
                     fossil_move_memory_free(argv[0]); fossil_move_memory_free(argv); return 1;
                 }
                 fossil_move_remove(src);
-                if (progress && !is_test) fossil_io_printf("{cyan}moving:{reset} %s -> %s\n", src, dst);
+                if (progress && !is_test) fossil_io_fprintf(FOSSIL_STDERR, "moving: %s -> %s\n", src, dst);
             }
         } else {
             if (fossil_move_copy_dir(src, dst, exclude, progress && !is_test) != 0) {

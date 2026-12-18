@@ -17,6 +17,9 @@
 
 #include "fossil/code/merge.h"
 
+/* FI's deprecated terminal adapter is used for command-line progress output. */
+void fossil_fi_widget_show_progress(int progress);
+
 #ifndef _WIN32
 #ifndef O_NOFOLLOW
 #define O_NOFOLLOW 0
@@ -869,6 +872,9 @@ int fossil_command_merge(int is_test, int help, int force, int interactive,
 
     destination = operands[operand_count - 1];
 
+    if (progress && !ctx.quiet)
+        fossil_fi_widget_show_progress(0);
+
     FOSSIL_MERGE_PRINTF(&ctx,
         "merge: strategy={white}%s{reset}, policy={white}%s{reset}\n",
         fossil_merge_strategy_name(ctx.strategy),
@@ -883,7 +889,13 @@ int fossil_command_merge(int is_test, int help, int force, int interactive,
             FOSSIL_MERGE_PRINTF(&ctx, "{blue,bold}merge source:{reset} %s\n", operands[i]);
         if (fossil_merge_path(operands[i], destination, &ctx) != 0)
             status = 1;
+        if (progress && !ctx.quiet)
+            fossil_fi_widget_show_progress(
+                ((i + 1) * 100) / (operand_count - 1));
     }
+
+    if (progress && !ctx.quiet)
+        fossil_io_puts("");
 
     FOSSIL_MERGE_PRINTF(&ctx,
         "merge: done — merged={white}%d{reset}, "
