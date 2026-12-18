@@ -236,7 +236,7 @@ static int fossil_copy_file_safely(const char *source, const char *destination)
 static int fossil_copy_regex_matches(fossil_io_regex_t *regex, const char *text,
                                      fossil_copy_checksum_ctx_t *ctx)
 {
-    if (!regex)
+    if (!regex || !text)
         return 0;
     int result = fossil_io_regex_match(regex, text, NULL);
     if (result < 0 && ctx)
@@ -248,7 +248,7 @@ static int fossil_copy_pattern_matches(fossil_io_regex_t *regex,
                                        const char *relative,
                                        fossil_copy_checksum_ctx_t *ctx)
 {
-    if (!regex)
+    if (!regex || !relative)
         return 0;
     if (fossil_copy_regex_matches(regex, relative, ctx))
         return 1;
@@ -280,6 +280,8 @@ static int fossil_copy_pattern_matches(fossil_io_regex_t *regex,
 static int fossil_copy_path_selected(const char *relative,
                                      fossil_copy_checksum_ctx_t *ctx)
 {
+    if (!ctx || !relative)
+        return 0;
     if (fossil_copy_pattern_matches(ctx->exclude_regex, relative, ctx))
         return 0;
     return !ctx->include_regex ||
@@ -288,6 +290,9 @@ static int fossil_copy_path_selected(const char *relative,
 
 static int fossil_copy_regex_init(fossil_copy_checksum_ctx_t *ctx)
 {
+    if (!ctx)
+        return 1;
+
     const char **options = NULL;
     char *error = NULL;
     if (ctx->exclude && *ctx->exclude)
@@ -320,6 +325,8 @@ static int fossil_copy_regex_init(fossil_copy_checksum_ctx_t *ctx)
 
 static void fossil_copy_regex_destroy(fossil_copy_checksum_ctx_t *ctx)
 {
+    if (!ctx)
+        return;
     fossil_io_regex_free(ctx->exclude_regex);
     fossil_io_regex_free(ctx->include_regex);
     ctx->exclude_regex = NULL;

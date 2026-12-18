@@ -49,8 +49,9 @@ static unsigned long long fossil_search_parse_size(const char *spec,
     unsigned long long value = 0;
     char *end;
 
-    if (!spec) {
+    if (relation)
         *relation = '=';
+    if (!spec) {
         return 0;
     }
     while (isspace((unsigned char)*spec))

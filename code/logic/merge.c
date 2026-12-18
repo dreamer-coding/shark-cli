@@ -29,21 +29,6 @@ void fossil_fi_widget_show_progress(int progress);
 #endif
 #endif
 
-/*
- * -----------------------------------------------------------------------------
- * Project: Fossil Logic
- *
- * This file is part of the Fossil Logic project, which aims to develop high-
- * performance, cross-platform applications and libraries. The code contained
- * herein is subject to the terms and conditions defined in the project license.
- *
- * Author: Michael Gene Brockus (Dreamer)
- *
- * Copyright (C) 2024 Fossil Logic. All rights reserved.
- * -----------------------------------------------------------------------------
- */
-#include "fossil/code/merge.h"
-
 #ifdef _WIN32
 #define FOSSIL_MERGE_PATHSEP '\\'
 #include <windows.h>
@@ -55,10 +40,6 @@ void fossil_fi_widget_show_progress(int progress);
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
-
-/* -------------------------------------------------------------------------- */
-/* Strategy + context                                                         */
-/* -------------------------------------------------------------------------- */
 
 typedef enum {
     FOSSIL_MERGE_OURS = 0,
@@ -137,12 +118,12 @@ static void fossil_merge_free(void *ptr)
 
 static int fossil_merge_exists(const char *path)
 {
-    return fossil_io_filesys_exists(path) > 0;
+    return path && *path && fossil_io_filesys_exists(path) > 0;
 }
 
 static int fossil_merge_is_dir(const char *path)
 {
-    return fossil_io_filesys_dir_exists(path) > 0;
+    return path && *path && fossil_io_filesys_dir_exists(path) > 0;
 }
 
 static int fossil_merge_match(const char *pattern, const char *text)
@@ -153,7 +134,7 @@ static int fossil_merge_match(const char *pattern, const char *text)
     char *error = NULL;
     int result;
 
-    if (!pattern || !*pattern || !text)
+    if (!pattern || !*pattern || !text || !*text)
         return 0;
 
     regex = fossil_io_regex_compile(pattern, options, &error);
@@ -169,14 +150,23 @@ static int fossil_merge_match(const char *pattern, const char *text)
 
 static char *fossil_merge_join(const char *left, const char *right)
 {
-    size_t a = fossil_io_cstring_length(left);
-    size_t b = fossil_io_cstring_length(right);
-    int need_sep = (a > 0 &&
-                    left[a - 1] != FOSSIL_MERGE_PATHSEP &&
-                    left[a - 1] != '/' &&
-                    left[a - 1] != '\\');
-    size_t n = a + (size_t)need_sep + b + 1;
-    char *out = (char *)fossil_sys_memory_alloc(n);
+    size_t a;
+    size_t b;
+    int need_sep;
+    size_t n;
+    char *out;
+
+    if (!left || !right)
+        return NULL;
+
+    a = fossil_io_cstring_length(left);
+    b = fossil_io_cstring_length(right);
+    need_sep = (a > 0 &&
+                left[a - 1] != FOSSIL_MERGE_PATHSEP &&
+                left[a - 1] != '/' &&
+                left[a - 1] != '\\');
+    n = a + (size_t)need_sep + b + 1;
+    out = (char *)fossil_sys_memory_alloc(n);
 
     if (!out)
         return NULL;
@@ -190,9 +180,16 @@ static char *fossil_merge_join(const char *left, const char *right)
 
 static const char *fossil_merge_basename_ptr(const char *path)
 {
-    const char *slash = strrchr(path, '/');
-    const char *bslash = strrchr(path, '\\');
-    const char *base = path;
+    const char *slash;
+    const char *bslash;
+    const char *base;
+
+    if (!path || !*path)
+        return "";
+
+    slash = strrchr(path, '/');
+    bslash = strrchr(path, '\\');
+    base = path;
 
     if (slash && (!bslash || slash > bslash))
         base = slash + 1;

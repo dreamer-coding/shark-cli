@@ -32,8 +32,13 @@ static void dequeue_free_files(dequeue_file *files, size_t count)
 {
     size_t i;
 
-    for (i = 0; i < count; ++i)
-        fossil_io_cstring_free(files[i].path);
+    if (!files)
+        return;
+
+    for (i = 0; i < count; ++i) {
+        if (files[i].path)
+            fossil_io_cstring_free(files[i].path);
+    }
     fossil_sys_memory_free(files);
 }
 
@@ -41,42 +46,85 @@ static size_t dequeue_parse_size(const char *text)
 {
     char *end = NULL;
     unsigned long long value;
+    unsigned long long multiplier = 1ULL;
 
     if (!text || !*text)
         return 0;
 
     value = strtoull(text, &end, 10);
     if (end && (*end == 'k' || *end == 'K'))
-        value *= 1024ULL;
+        multiplier = 1024ULL;
     else if (end && (*end == 'm' || *end == 'M'))
-        value *= 1024ULL * 1024ULL;
+        multiplier = 1024ULL * 1024ULL;
     else if (end && (*end == 'g' || *end == 'G'))
-        value *= 1024ULL * 1024ULL * 1024ULL;
+        multiplier = 1024ULL * 1024ULL * 1024ULL;
+
+    if (value != 0 && multiplier > ((unsigned long long)-1) / value)
+        return (size_t)-1;
+
+    value *= multiplier;
+    if (value > (unsigned long long)(size_t)-1)
+        return (size_t)-1;
+
     return (size_t)value;
+}
+
+static int dequeue_reserve(dequeue_scan *scan)
+{
+    size_t new_capacity;
+    size_t new_size;
+    dequeue_file *grown;
+
+    if (!scan)
+        return -1;
+
+    if (scan->count < scan->capacity)
+        return 0;
+
+    if (scan->capacity) {
+        if (scan->capacity > (size_t)-1 / 2)
+            return -1;
+        new_capacity = scan->capacity * 2;
+    } else {
+        new_capacity = 128;
+    }
+
+    if (new_capacity > (size_t)-1 / sizeof(*scan->files))
+        return -1;
+
+    new_size = new_capacity * sizeof(*scan->files);
+    grown = (dequeue_file *)fossil_sys_memory_realloc(scan->files, new_size);
+
+    /* realloc() leaves the original allocation valid when it fails. */
+    if (!grown)
+        return -1;
+
+    scan->files = grown;
+    scan->capacity = new_capacity;
+    return 0;
 }
 
 static int dequeue_collect(const fossil_io_filesys_obj_t *obj, void *user_data)
 {
     dequeue_scan *scan = (dequeue_scan *)user_data;
 
-    if (obj->type == FOSSIL_FILESYS_TYPE_FILE && obj->size >= scan->minimum) {
-        if (scan->count == scan->capacity) {
-            size_t new_capacity = scan->capacity ? scan->capacity * 2 : 128;
-            dequeue_file *grown = (dequeue_file *)fossil_sys_memory_realloc(scan->files,
-                                                          new_capacity * sizeof(*grown));
-            if (!grown)
-                return -1;
-            scan->files = grown;
-            scan->capacity = new_capacity;
-        }
+    if (!obj || !scan)
+        return -1;
 
-        scan->files[scan->count].path = fossil_io_cstring_dup(obj->path);
-        if (!scan->files[scan->count].path)
+    if (obj->type == FOSSIL_FILESYS_TYPE_FILE && obj->path[0] != '\0' &&
+        obj->size >= scan->minimum) {
+        if (dequeue_reserve(scan) != 0)
             return -1;
+
+        scan->files[scan->count].path = NULL;
         scan->files[scan->count].size = obj->size;
         scan->files[scan->count].hash_valid = 0;
         memset(scan->files[scan->count].hash, 0,
                sizeof(scan->files[scan->count].hash));
+
+        scan->files[scan->count].path = fossil_io_cstring_dup(obj->path);
+        if (!scan->files[scan->count].path)
+            return -1;
 
         if (scan->use_hash) {
             scan->files[scan->count].hash_valid =
@@ -96,6 +144,11 @@ static int dequeue_confirm(int is_test, const char *action, const char *path)
 
     if (is_test)
         return 1;
+
+    if (!action)
+        action = "Process";
+    if (!path)
+        path = "(unknown)";
 
     fossil_io_printf("{yellow}%s duplicate '{bold}%s{reset}{yellow}'? [y/N] {reset}",
                      action, path);

@@ -17,6 +17,10 @@
  * following a destination symlink after an existence check. */
 static int fossil_rename_move(ccstring source, ccstring destination)
 {
+    if (!source || !destination) {
+        return -1;
+    }
+
 #ifdef __linux__
     return rename(source, destination);
 #else
@@ -28,8 +32,6 @@ static int fossil_rename_move(ccstring source, ccstring destination)
 int fossil_command_rename(int is_test, int help, int force, int interactive,
                           int backup, int dry_run)
 {
-#include <stdio.h>
-
     /* Unit tests call this command without a CLI-provided SOURCE/DESTINATION. */
     if (is_test) {
         return 0;

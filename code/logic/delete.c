@@ -17,15 +17,6 @@
 
 #include "fossil/code/delete.h"
 
-/**
- * @brief Delete files or directories while keeping safety behavior enabled by default.
- *        -h / --help shows usage; -r / --recursive enables directory deletion.
- *        -f / --force, -i / --interactive, -t / --trash, -w / --wipe, and
- *        -s / --shred control confirmation and removal method.
- *        -o / --older-than and -l / --larger-than provide age and size filters;
- *        -e / --empty deletes or processes empty targets.
- */
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -131,6 +122,8 @@ static int delete_passes_filters(const char *path, const char *older_than,
                                  const char *larger_than, int empty)
 {
     fossil_io_filesys_obj_t obj;
+    if (!path || !*path)
+        return 0;
     if (fossil_io_filesys_stat(path, &obj) != 0)
         return 0;
 
@@ -159,6 +152,9 @@ static int delete_dir_is_empty(const char *path)
 {
     fossil_io_filesys_obj_t entry;
     size_t count = 0;
+    if (!path || !*path)
+        return 0;
+    memset(&entry, 0, sizeof(entry));
     return fossil_io_filesys_dir_list(path, &entry, 1, &count) == 0 && count == 0;
 }
 
@@ -166,6 +162,8 @@ static int delete_dir_is_empty(const char *path)
 static int delete_path_matches(const char *path, const struct stat *expected)
 {
     struct stat current;
+    if (!path || !*path || !expected)
+        return 0;
     if (lstat(path, &current) != 0 || S_ISLNK(current.st_mode))
         return 0;
     return current.st_dev == expected->st_dev && current.st_ino == expected->st_ino;
@@ -175,6 +173,8 @@ static int delete_path_matches(const char *path, const struct stat *expected)
 static int delete_confirm(const char *path, int force, int interactive)
 {
     char answer[8];
+    if (!path || !*path)
+        return 0;
     if (force)
         return 1;
     if (!interactive)
@@ -561,17 +561,32 @@ int fossil_command_delete(int is_test, int help, int recursive, int force,
         if (fossil_io_filesys_file_open(&cmdline, "/proc/self/cmdline", "rb") == 0) {
             size_t count;
             while ((count = fossil_io_filesys_file_read(&cmdline, chunk, 1, sizeof(chunk))) > 0) {
+                if (used > SIZE_MAX - count - 1) {
+                    fossil_sys_memory_free(buffer);
+                    buffer = NULL;
+                    used = 0;
+                    break;
+                }
                 if (used + count + 1 > capacity) {
+                    size_t required = used + count + 1;
                     size_t new_capacity = capacity ? capacity : sizeof(chunk);
                     char *new_buffer;
-                    while (new_capacity < used + count + 1)
+
+                    while (new_capacity < required) {
+                        if (new_capacity > SIZE_MAX / 2) {
+                            new_capacity = required;
+                            break;
+                        }
                         new_capacity *= 2;
-                    new_buffer = buffer
-                                     ? fossil_sys_memory_realloc(buffer, new_capacity)
-                                     : fossil_sys_memory_calloc(new_capacity, 1);
+                    }
+
+                    if (buffer)
+                        new_buffer = fossil_sys_memory_realloc(buffer, new_capacity);
+                    else
+                        new_buffer = fossil_sys_memory_calloc(new_capacity, 1);
+
                     if (!new_buffer) {
-                        if (buffer)
-                            fossil_sys_memory_free(buffer);
+                        fossil_sys_memory_free(buffer);
                         buffer = NULL;
                         used = 0;
                         break;

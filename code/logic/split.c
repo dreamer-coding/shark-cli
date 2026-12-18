@@ -235,9 +235,11 @@ int fossil_command_splite(int is_test, int help, const char *lines,
                             fossil_sys_memory_free(data);
                         return 1;
                     }
-                    new_data = data
-                        ? (unsigned char *)fossil_sys_memory_realloc(data, new_capacity)
-                        : (unsigned char *)fossil_sys_memory_calloc(1, new_capacity);
+                    if (data) {
+                        new_data = (unsigned char *)fossil_sys_memory_realloc(data, new_capacity);
+                    } else {
+                        new_data = (unsigned char *)fossil_sys_memory_calloc(1, new_capacity);
+                    }
                     if (!new_data) {
                         if (!is_test)
                             fossil_io_printf("{bold,red}split:{reset} out of memory\n");
