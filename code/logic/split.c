@@ -104,9 +104,7 @@ static int splite_close_part(fossil_io_filesys_file_t **out)
 
     if (!out || !*out)
         return 0;
-    status = fossil_io_filesys_file_flush(*out) == 0 ? 0 : 1;
-    if (fossil_io_filesys_file_close(*out) != 0)
-        status = 1;
+    status = fossil_io_filesys_file_close(*out) == 0 ? 0 : 1;
     fossil_sys_memory_free(*out);
     *out = NULL;
     return status;
@@ -235,11 +233,9 @@ int fossil_command_splite(int is_test, int help, const char *lines,
                             fossil_sys_memory_free(data);
                         return 1;
                     }
-                    if (data) {
-                        new_data = (unsigned char *)fossil_sys_memory_realloc(data, new_capacity);
-                    } else {
-                        new_data = (unsigned char *)fossil_sys_memory_calloc(1, new_capacity);
-                    }
+                    new_data = data
+                        ? (unsigned char *)fossil_sys_memory_realloc(data, new_capacity)
+                        : (unsigned char *)fossil_sys_memory_calloc(1, new_capacity);
                     if (!new_data) {
                         if (!is_test)
                             fossil_io_printf("{bold,red}split:{reset} out of memory\n");

@@ -20,7 +20,7 @@ static int fossil_remove_parse_size(const char *size, unsigned long long *value)
     char *end = NULL;
     unsigned long long multiplier = 1;
 
-    if (size == NULL || size[0] == '\0' || value == NULL) {
+    if (size == NULL || size[0] == '\0') {
         return 0;
     }
 

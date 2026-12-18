@@ -17,10 +17,6 @@
  * following a destination symlink after an existence check. */
 static int fossil_rename_move(ccstring source, ccstring destination)
 {
-    if (!source || !destination) {
-        return -1;
-    }
-
 #ifdef __linux__
     return rename(source, destination);
 #else

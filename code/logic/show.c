@@ -40,7 +40,7 @@ typedef struct {
 
 static int show_is_hidden(const char *name)
 {
-    return name && name[0] == '.';
+    return name[0] == '.';
 }
 
 static int show_regex_match(const fossil_io_regex_t *regex, const char *text)
@@ -50,8 +50,6 @@ static int show_regex_match(const fossil_io_regex_t *regex, const char *text)
 
     if (!regex)
         return 1;
-    if (!text)
-        return 0;
 
     result = fossil_io_regex_match(regex, text, &match);
     fossil_io_regex_match_free(match);
@@ -60,39 +58,23 @@ static int show_regex_match(const fossil_io_regex_t *regex, const char *text)
 
 static char *show_join_path(const char *a, const char *b)
 {
-    size_t la;
-    size_t lb;
-    size_t joined_size;
-    int separator;
-    char *joined;
+    size_t la = fossil_io_cstring_length(a);
+    size_t lb = fossil_io_cstring_length(b);
+    int separator = la && (a[la - 1] == '/' || a[la - 1] == '\\');
+    char *joined = (char *)fossil_sys_memory_alloc(la + lb + (separator ? 1 : 2));
     char *path;
 
-    if (!a)
-        a = ".";
-    if (!b)
-        return NULL;
-
-    la = fossil_io_cstring_length(a);
-    lb = fossil_io_cstring_length(b);
-    if (la == (size_t)-1 || lb > (size_t)-1 - la - 2)
-        return NULL;
-
-    separator = la && (a[la - 1] == '/' || a[la - 1] == '\\');
-    joined_size = la + lb + (separator ? 1 : 2);
-    joined = (char *)fossil_sys_memory_alloc(joined_size);
     if (!joined)
         return NULL;
-
-    if (snprintf(joined, joined_size, "%s%c%s", a,
-                 separator ? '\0' : FOSSIL_FILESYS_PATHSEP, b) < 0) {
-        fossil_sys_memory_free(joined);
-        return NULL;
-    }
-    if (separator)
+    snprintf(joined, la + lb + (separator ? 1 : 2), "%s%c%s", a,
+             separator ? '\0' : FOSSIL_FILESYS_PATHSEP, b);
+    if (separator) {
+        /* The existing trailing separator already separates the components. */
         memmove(joined + la, joined + la + 1, lb + 1);
-
+    }
     path = fossil_io_filesys_path_normalize(joined);
-    fossil_sys_memory_free(joined);
+    if (joined)
+        fossil_sys_memory_free(joined);
     return path;
 }
 

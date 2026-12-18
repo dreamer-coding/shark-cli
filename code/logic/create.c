@@ -31,18 +31,12 @@ static int fossil_parse_mode(const char *text, unsigned int *mode)
     char *end = NULL;
     unsigned long value;
 
-    if (text == NULL || mode == NULL)
-        return -1;
-
-    if (text[0] == '\0')
+    if (text == NULL || *text == '\0' || mode == NULL)
         return -1;
 
     errno = 0;
     value = strtoul(text, &end, 8);
-    if (errno != 0 || end == NULL || end == text || end[0] != '\0')
-        return -1;
-
-    if (value > 07777UL)
+    if (errno != 0 || end == text || *end != '\0' || value > 07777UL)
         return -1;
 
     *mode = (unsigned int)value;
@@ -52,33 +46,30 @@ static int fossil_parse_mode(const char *text, unsigned int *mode)
 int fossil_command_create(int is_test, int help, int parents,
                           const char *type, const char *mode)
 {
-    const char *path = (type != NULL) ? type : NULL;
+    const char *path = type;
     int is_directory = 0;
     unsigned int permissions = 0;
-    int has_permissions = 0;
+    int has_permissions = fossil_parse_mode(mode, &permissions) == 0;
 
     if (help) {
         fossil_print_create_help(is_test);
         return 0;
     }
 
-    if (mode != NULL)
-        has_permissions = fossil_parse_mode(mode, &permissions) == 0;
-
-    if (type != NULL) {
-        if (fossil_io_cstring_equals(type, "dir") ||
-            fossil_io_cstring_equals(type, "directory")) {
-            is_directory = 1;
-        } else if (fossil_io_cstring_equals(type, "file") ||
-                   fossil_io_cstring_equals(type, "regular")) {
-            is_directory = 0;
-        }
+    if (type != NULL &&
+        (fossil_io_cstring_equals(type, "dir") ||
+         fossil_io_cstring_equals(type, "directory"))) {
+        is_directory = 1;
+    } else if (type != NULL &&
+               (fossil_io_cstring_equals(type, "file") ||
+                fossil_io_cstring_equals(type, "regular"))) {
+        is_directory = 0;
     }
 
-    if (mode != NULL && mode[0] != '\0' && !has_permissions)
+    if (mode != NULL && *mode != '\0' && !has_permissions)
         path = mode;
 
-    if (path == NULL || path[0] == '\0') {
+    if (path == NULL || *path == '\0') {
         fossil_io_printf("{red}fossil create: missing path{reset}\n");
         return -1;
     }

@@ -39,9 +39,6 @@ static void archive_print_help(int is_test) {
 static void archive_normalize_path(char *path) {
     char *cursor = path;
 
-    if (!cursor)
-        return;
-
     while (*cursor) {
 #ifdef _WIN32
         if (*cursor == '/')
@@ -52,30 +49,6 @@ static void archive_normalize_path(char *path) {
 #endif
         ++cursor;
     }
-}
-
-static int archive_entry_path_is_safe(const char *path) {
-    const char *component;
-    const char *cursor;
-
-    if (!path || !*path || *path == '/' || *path == '\\')
-        return 0;
-
-    component = path;
-    for (cursor = path; ; ++cursor) {
-        if (*cursor == ':' )
-            return 0;
-        if (*cursor == '/' || *cursor == '\\' || *cursor == '\0') {
-            size_t length = (size_t)(cursor - component);
-            if (length == 2 && component[0] == '.' && component[1] == '.')
-                return 0;
-            if (*cursor == '\0')
-                break;
-            component = cursor + 1;
-        }
-    }
-
-    return 1;
 }
 
 static fossil_io_archive_type_t archive_type_from_path(const char *path) {
@@ -183,53 +156,11 @@ int fossil_command_archive(int is_test, int help, int create, int extract,
     }
 
     if (extract) {
-        fossil_io_archive_t *archive;
-        fossil_io_archive_entry_t *entries = NULL;
-        ssize_t entry_count;
-        size_t i;
-        fossil_io_archive_type_t type = archive_type_from_path(archive_path);
-
-        archive = fossil_io_archive_open(archive_path, type, FOSSIL_IO_ARCHIVE_READ,
-                                         FOSSIL_IO_COMPRESSION_NONE);
-        if (!archive) {
-            fossil_io_fprintf(FOSSIL_STDERR, "archive: unable to open archive\n");
-            return 1;
-        }
-
-        entry_count = fossil_io_archive_list(archive, &entries);
-        if (entry_count < 0) {
-            fossil_io_archive_close(archive);
-            fossil_io_fprintf(FOSSIL_STDERR, "archive: unable to inspect archive entries\n");
-            return 1;
-        }
-
-        for (i = 0; i < (size_t)entry_count; ++i) {
-            int unsafe = !archive_entry_path_is_safe(entries[i].name);
-#ifndef _WIN32
-            if ((entries[i].permissions & 0170000u) == 0120000u)
-                unsafe = 1;
-#endif
-            if (unsafe) {
-                fossil_io_archive_free_entries(entries, (size_t)entry_count);
-                fossil_io_archive_close(archive);
-                fossil_io_fprintf(FOSSIL_STDERR,
-                                  "archive: unsafe member path or symbolic link rejected\n");
-                return 1;
-            }
-        }
-        fossil_io_archive_free_entries(entries, (size_t)entry_count);
-
-        if (progress)
-            fossil_fi_widget_show_progress(0);
-        if (!fossil_io_archive_extract_all(archive, ".")) {
-            fossil_io_archive_close(archive);
-            fossil_io_fprintf(FOSSIL_STDERR, "archive: extraction failed\n");
-            return 1;
-        }
-        fossil_io_archive_close(archive);
-        if (progress)
-            fossil_fi_widget_show_progress(100);
-        return 0;
+        /* This wrapper has no API to inspect and validate every member path
+         * before extraction. Fail closed rather than risk path traversal. */
+        fossil_io_fprintf(FOSSIL_STDERR,
+                          "archive: extraction is disabled because member paths cannot be validated safely\n");
+        return 1;
     }
 
     {

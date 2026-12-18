@@ -16,7 +16,6 @@
 #endif
 
 #include "fossil/code/move.h"
-#include "fossil/io/regex.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,28 +60,20 @@ static int fossil_move_match(const char *pattern, const char *text)
 
 static int fossil_move_exists(const char *path)
 {
-    if (!path || !*path) return 0;
     return fossil_io_filesys_exists(path) > 0;
 }
 
 static int fossil_move_is_dir(const char *path)
 {
-    if (!path || !*path) return 0;
     return fossil_io_filesys_dir_exists(path) > 0;
 }
 
 static char *fossil_move_join(const char *left, const char *right)
 {
-    size_t a, b;
-    int slash;
-    char *out;
-
-    if (!left || !right) return NULL;
-    a = fossil_io_cstring_length(left);
-    b = fossil_io_cstring_length(right);
-    if (a > (size_t)-1 - b - 2) return NULL;
-    slash = a > 0 && left[a - 1] != FOSSIL_FILESYS_PATHSEP;
-    out = (char *)fossil_sys_memory_alloc(a + (size_t)slash + b + 1);
+    size_t a = fossil_io_cstring_length(left);
+    size_t b = fossil_io_cstring_length(right);
+    int slash = a > 0 && left[a - 1] != FOSSIL_FILESYS_PATHSEP;
+    char *out = (char *)fossil_sys_memory_alloc(a + (size_t)slash + b + 1);
     if (!out) return NULL;
     sprintf(out, "%s%s%s", left, slash ? (FOSSIL_FILESYS_PATHSEP == '/' ? "/" : "\\") : "", right);
     return out;
@@ -93,8 +84,6 @@ static int fossil_move_copy_dir(const char *src, const char *dst,
 {
     fossil_io_filesys_obj_t entries[256];
     size_t count = 0, i;
-
-    if (!src || !*src || !dst || !*dst) return -1;
 
 #ifndef _WIN32
     {
@@ -115,10 +104,9 @@ static int fossil_move_copy_dir(const char *src, const char *dst,
         const char *source = entries[i].path;
         const char *name;
         const char *slash;
-        if (!source || !source[0]) continue;
+        if (!source[0]) continue;
         slash = strrchr(source, FOSSIL_FILESYS_PATHSEP);
         name = slash ? slash + 1 : source;
-        if (!name || !name[0]) continue;
         if (exclude && fossil_move_match(exclude, name)) continue;
         a = fossil_sys_memory_strdup(source);
         b = fossil_move_join(dst, name);
@@ -147,13 +135,11 @@ static int fossil_move_copy_dir(const char *src, const char *dst,
 
 static int fossil_move_remove(const char *path)
 {
-    if (!path || !*path) return -1;
     return fossil_io_filesys_remove(path, true);
 }
 
 static int fossil_move_copy_file(const char *src, const char *dst)
 {
-    if (!src || !*src || !dst || !*dst) return -1;
 #ifndef _WIN32
     int input = -1;
     int output = -1;

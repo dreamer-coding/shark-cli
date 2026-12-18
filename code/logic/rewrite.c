@@ -75,35 +75,23 @@ int fossil_command_rewrite(int is_test, int help, int append, int backup,
 
     if (status == 0 && backup) {
         int path_length;
-        int source_exists;
-        int backup_exists;
+        int exists;
 
-        if (output == NULL || output->base.path == NULL || output->base.path[0] == '\0') {
+        if (output->base.path[0] == '\0') {
             if (!is_test)
                 fossil_io_printf("{bold}{red}rewrite:{reset} backup requires an output file path\n");
             status = 1;
         } else {
-            backup_path[0] = '\0';
             path_length = snprintf(backup_path, sizeof(backup_path), "%s.bak", output->base.path);
             if (path_length < 0 || (size_t)path_length >= sizeof(backup_path)) {
                 if (!is_test)
                     fossil_io_printf("{bold}{red}rewrite:{reset} backup path is too long\n");
                 status = 1;
             } else {
-                source_exists = fossil_io_filesys_exists(output->base.path);
-                backup_exists = fossil_io_filesys_exists(backup_path);
-
-                if (source_exists < 0 || backup_exists < 0) {
-                    if (!is_test)
-                        fossil_io_printf("{bold}{red}rewrite:{reset} failed to inspect backup paths\n");
-                    status = 1;
-                } else if (source_exists > 0 && backup_exists > 0) {
+                exists = fossil_io_filesys_exists(output->base.path);
+                if (exists < 0 || (exists > 0 &&
                     /* Do not overwrite an existing backup path: it may be a symlink. */
-                    if (!is_test)
-                        fossil_io_printf("{bold}{red}rewrite:{reset} backup already exists\n");
-                    status = 1;
-                } else if (source_exists > 0 &&
-                           fossil_io_filesys_copy(output->base.path, backup_path, false) < 0) {
+                    fossil_io_filesys_copy(output->base.path, backup_path, false) < 0)) {
                     if (!is_test)
                         fossil_io_printf("{bold}{red}rewrite:{reset} failed to create backup\n");
                     status = 1;
