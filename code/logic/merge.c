@@ -824,7 +824,7 @@ static int fossil_merge_internal_impl(int is_test, int force, int interactive,
         argc_items < 2) {
         if (!is_test) {
             fossil_io_printf("{red}merge: unable to read command operands{reset}\n");
-            fossil_io_puts(usage);
+            fossil_merge_subhelp_output(is_test);
         }
         fossil_merge_free_operands(argv_items, argc_items);
         return is_test ? 0 : 1;
@@ -860,7 +860,7 @@ static int fossil_merge_internal_impl(int is_test, int force, int interactive,
         if (!is_test) {
             fossil_io_printf(
                 "{red}merge: need at least one source and a destination{reset}\n");
-            fossil_io_puts(usage);
+            fossil_merge_subhelp_output(is_test);
         }
         fossil_merge_free_operands(argv_items, argc_items);
         return is_test ? 0 : 1;
