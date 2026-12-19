@@ -16,6 +16,7 @@
 #endif
 
 #include "fossil/code/delete.h"
+#include "fossil/code/tui.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -159,15 +160,20 @@ static int delete_sublogic_path_matches(const char *path, const struct stat *exp
 
 static int delete_confirm(const char *path, int force, int interactive)
 {
-    char answer[8];
+    char prompt[640];
+
     if (force)
         return 1;
     if (!interactive)
         return 1;
-    fossil_io_printf("{yellow}Delete '{reset}{cyan}%s{reset}{yellow}'? [y/N]{reset} ", path);
-    if (!fgets(answer, sizeof(answer), stdin))
-        return 0;
-    return answer[0] == 'y' || answer[0] == 'Y';
+
+    /* Fossil Fi menu on TTY; fgets fallback via shark_tui_confirm. */
+    shark_tui_show_danger(path);
+    if (path && *path)
+        snprintf(prompt, sizeof(prompt), "Delete '%s'?", path);
+    else
+        snprintf(prompt, sizeof(prompt), "Delete selected path?");
+    return shark_tui_confirm(prompt, 0);
 }
 
 static int delete_shred_file(const char *path, int pass_count)
