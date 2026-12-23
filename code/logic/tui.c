@@ -662,16 +662,6 @@ static int shark_tui_run_argv(shark_tui_argv_t *a, int show_danger_on_paths)
 #endif
 }
 
-static int shark_tui_need_path(shark_tui_argv_t *a, const char *prompt)
-{
-    char line[SHARK_TUI_LINE_LEN];
-    if (shark_tui_read_line(prompt, line, sizeof(line)) != 0) {
-        fossil_io_puts("{dim}cancelled{reset}");
-        return -1;
-    }
-    return shark_tui_argv_push(a, line);
-}
-
 static int shark_tui_need_paths(shark_tui_argv_t *a, const char *prompt, int min_count)
 {
     int added = 0;
