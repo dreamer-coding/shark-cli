@@ -28,10 +28,11 @@
 #include "common.h"
 
 /**
- * @brief Display help for Shark CLI or for a specific command.
- *        -e / --examples requests example usage.
- *        -a / --ask enables interactive or prompted help.
+ * Display help for Shark CLI or for a specific command.
+ *   -e / --examples  example usage
+ *   -a / --ask       interactive / prompted help
+ *   -q / --quiz      quiz (random or subject-based)
  */
-int fossil_command_help(const char *query, int examples, int ask);
+int fossil_command_help(const char *query, int examples, int ask, int quiz);
 
 #endif /* FOSSIL_APP_COMMANDS_H */

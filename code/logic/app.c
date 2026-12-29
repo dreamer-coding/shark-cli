@@ -34,7 +34,7 @@ void show_commands(char *app_name)
     fossil_io_printf("{cyan}  --clear     Clear terminal or console output.{reset}\n");
     fossil_io_printf("{blue}Commands:{reset}\n");
     fossil_io_printf("{cyan}  help        Display help for Shark CLI or a specific command{reset}\n");
-    fossil_io_printf("{cyan}              Short: -e, -a  |  Long: --examples, --ask{reset}\n");
+    fossil_io_printf("{cyan}              Short: -e, -a, -q  |  Long: --examples, --ask, --quiz{reset}\n");
     fossil_io_printf("{cyan}  show        Display files and directories{reset}\n");
     fossil_io_printf("{cyan}              Short: -h, -a, -l, -r, -t, -m, -s, -T, -d{reset}\n");
     fossil_io_printf("{cyan}              Long: --help, --testing, --all, --long, --human-readable, --recursive, --time, --match, --size, --type, --depth{reset}\n");
@@ -253,18 +253,19 @@ bool app_entry(int argc, char **argv)
 
             if (arg_is(command, NULL, "help"))
             {
-                int examples = 0, ask = 0;
+                int examples = 0, ask = 0, quiz = 0;
                 char *subcommand = NULL;
-                for (int j = i + 1; j < argc; ++j)
-                {
+                for (int j = i + 1; j < argc; ++j) {
                     if (arg_is(argv[j], "-e", "--examples"))
                         examples = 1;
                     else if (arg_is(argv[j], "-a", "--ask"))
                         ask = 1;
+                    else if (arg_is(argv[j], "-q", "--quiz"))
+                        quiz = 1;
                     else if (subcommand == NULL)
                         subcommand = argv[j];
                 }
-                fossil_command_help(subcommand, examples, ask);
+                fossil_command_help(subcommand, examples, ask, quiz);
             }
             else if (arg_is(command, NULL, "show"))
             {

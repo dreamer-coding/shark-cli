@@ -27,7 +27,7 @@ Shark CLI is a modern, all-in-one file and system administration power tool buil
 
 | **Command** | **Description** | **Short_Key_Flags** | **Long_Key_Flags** |
 |-------------|-----------------|---------------------|--------------------|
-| `help` | Display help for Shark CLI or a specific command | `-e`, `-a` | `--examples`, `--ask` |
+| `help` | Display help for Shark CLI or a specific command | `-e`, `-a`, `-q` | `--examples`, `--ask`, `--quiz` |
 | `show` | Display files and directories | `-h`, `-a`, `-l`, `-r`, `-t`, `-m`, `-s`, `-T`, `-d` | `--help`, `--all`, `--long`, `--human-readable`, `--recursive`, `--time`, `--match`, `--size`, `--type`, `--depth` |
 | `copy` | Copy files or directories | `-h`, `-r`, `-u`, `-p`, `-c`, `-P`, `-i`, `-f`, `-x`, `-I` | `--help`, `--recursive`, `--update`, `--parents`, `--checksum`, `--progress`, `--interactive`, `--force`, `--exclude`, `--include` |
 | `move` | Move or rename files and directories | `-h`, `-f`, `-i`, `-b`, `-a`, `-P`, `-x` | `--help`, `--force`, `--interactive`, `--backup`, `--atomic`, `--progress`, `--exclude` |
