@@ -107,6 +107,52 @@ static int shark_fi_session_resume(void)
     return shark_fi_session_begin();
 }
 
+
+/* -------------------------------------------------------------------------- */
+/* Color theme — primary cyan / accent blue (Fi 1.0.2 styles)                 */
+/* -------------------------------------------------------------------------- */
+
+static void shark_tui_style_title(fossil_fi_style_t *st)
+{
+    fossil_fi_style_reset(st);
+    st->fg = FOSSIL_FI_COLOR_BRIGHT_CYAN;
+    st->attrs |= FOSSIL_FI_ATTR_BOLD;
+}
+
+static void shark_tui_style_brand(fossil_fi_style_t *st)
+{
+    fossil_fi_style_reset(st);
+    st->fg = FOSSIL_FI_COLOR_BRIGHT_BLUE;
+    st->attrs |= FOSSIL_FI_ATTR_BOLD;
+}
+
+static void shark_tui_style_normal(fossil_fi_style_t *st)
+{
+    fossil_fi_style_reset(st);
+    st->fg = FOSSIL_FI_COLOR_CYAN;
+}
+
+static void shark_tui_style_focus(fossil_fi_style_t *st)
+{
+    fossil_fi_style_reset(st);
+    st->fg = FOSSIL_FI_COLOR_BRIGHT_WHITE;
+    st->bg = FOSSIL_FI_COLOR_BLUE;
+    st->attrs |= FOSSIL_FI_ATTR_BOLD;
+}
+
+static void shark_tui_style_dim(fossil_fi_style_t *st)
+{
+    fossil_fi_style_reset(st);
+    st->fg = FOSSIL_FI_COLOR_BRIGHT_BLACK;
+    st->attrs |= FOSSIL_FI_ATTR_DIM;
+}
+
+static void shark_tui_style_frame(fossil_fi_style_t *st)
+{
+    fossil_fi_style_reset(st);
+    st->fg = FOSSIL_FI_COLOR_BLUE;
+}
+
 /* -------------------------------------------------------------------------- */
 /* TTY + progress + confirm (public API)                                      */
 /* -------------------------------------------------------------------------- */
@@ -209,8 +255,7 @@ static int shark_tui_modal_dialog(const char *title, const char *message,
         fossil_fi_screen_clear(&g_session.screen, NULL);
         {
             fossil_fi_style_t st;
-            fossil_fi_style_reset(&st);
-            st.attrs |= FOSSIL_FI_ATTR_BOLD;
+            shark_tui_style_brand(&st);
             fossil_fi_screen_puts(&g_session.screen, 0, 2, "Shark", &st);
         }
         fossil_fi_widget_draw(&dlg, &g_session.screen);
@@ -381,13 +426,10 @@ static int shark_tui_modal_pick(const char *title,
         if (selected >= top + list_h)
             top = selected - list_h + 1;
 
-        fossil_fi_style_reset(&normal);
-        fossil_fi_style_reset(&focus);
-        fossil_fi_style_reset(&dim);
-        fossil_fi_style_reset(&bold);
-        focus.attrs |= FOSSIL_FI_ATTR_REVERSE | FOSSIL_FI_ATTR_BOLD;
-        dim.attrs |= FOSSIL_FI_ATTR_DIM;
-        bold.attrs |= FOSSIL_FI_ATTR_BOLD;
+        shark_tui_style_normal(&normal);
+        shark_tui_style_focus(&focus);
+        shark_tui_style_dim(&dim);
+        shark_tui_style_title(&bold);
 
         fossil_fi_screen_clear(&g_session.screen, NULL);
 
@@ -396,8 +438,12 @@ static int shark_tui_modal_pick(const char *title,
         frame.y = 0;
         frame.width = cols;
         frame.height = rows;
-        fossil_fi_widget_draw_frame_ex(&g_session.screen, &frame, &normal,
-                                       FOSSIL_FI_FRAME_DOUBLE, true);
+        {
+            fossil_fi_style_t frame_st;
+            shark_tui_style_frame(&frame_st);
+            fossil_fi_widget_draw_frame_ex(&g_session.screen, &frame, &frame_st,
+                                           FOSSIL_FI_FRAME_DOUBLE, true);
+        }
 
         fossil_fi_screen_puts(&g_session.screen, 1, 2,
                               title ? title : "Choose", &bold);
@@ -757,13 +803,10 @@ static void shark_tui_view_lines(const char *title, char **lines, int count)
         if (top < 0)
             top = 0;
 
-        fossil_fi_style_reset(&normal);
-        fossil_fi_style_reset(&focus);
-        fossil_fi_style_reset(&dim);
-        fossil_fi_style_reset(&bold);
-        focus.attrs |= FOSSIL_FI_ATTR_REVERSE | FOSSIL_FI_ATTR_BOLD;
-        dim.attrs |= FOSSIL_FI_ATTR_DIM;
-        bold.attrs |= FOSSIL_FI_ATTR_BOLD;
+        shark_tui_style_normal(&normal);
+        shark_tui_style_focus(&focus);
+        shark_tui_style_dim(&dim);
+        shark_tui_style_title(&bold);
 
         fossil_fi_screen_clear(&g_session.screen, NULL);
         memset(&frame, 0, sizeof(frame));
@@ -771,8 +814,12 @@ static void shark_tui_view_lines(const char *title, char **lines, int count)
         frame.y = 0;
         frame.width = cols;
         frame.height = rows;
-        fossil_fi_widget_draw_frame_ex(&g_session.screen, &frame, &normal,
-                                       FOSSIL_FI_FRAME_DOUBLE, true);
+        {
+            fossil_fi_style_t frame_st;
+            shark_tui_style_frame(&frame_st);
+            fossil_fi_widget_draw_frame_ex(&g_session.screen, &frame, &frame_st,
+                                           FOSSIL_FI_FRAME_DOUBLE, true);
+        }
         fossil_fi_screen_puts(&g_session.screen, 1, 2,
                               title ? title : "View", &bold);
 
@@ -2087,7 +2134,7 @@ int fossil_command_tui(int help, const char *argv0)
         "  {cyan}-h, --help{reset}   Show this help\n"
         "\n"
         "{blue,bold}What works:{reset}\n"
-        "  Full-screen Fossil Fi palette with double-line frames.\n"
+        "  Full-screen Fossil Fi palette (cyan/blue theme, double-line frames).\n"
         "  Modal list pickers (arrows), dialogs, and text prompts.\n"
         "  Wizards for help, show, search, copy, move, delete,\n"
         "  merge, archive, undo, rename — flag toggles, path entry,\n"
